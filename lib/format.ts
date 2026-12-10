@@ -1,3 +1,5 @@
+import { stripPostnominals } from '@/lib/utils/formatNames'
+
 // Whole-pound GBP, rounded: 1234.56 -> "£1,235".
 export function gbp(val: number): string {
   return `£${Math.round(val).toLocaleString('en-GB')}`
@@ -132,7 +134,7 @@ export function partyBorderColor(party: string | null | undefined): string {
 
 // e.g. "Mr John Smith OBE" -> "John Smith OBE".
 export function formatMemberName(fullName: string): string {
-  const stripped = fullName
+  const stripped = stripPostnominals(fullName)
     .replace(/^(Mr|Mrs|Miss|Ms|Dr|Lord|Lady|Sir)\s+/i, '')
     .trim()
 
@@ -166,7 +168,7 @@ export function formatRoleTitle(title: string): string {
 const TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'dr', 'prof', 'rev'])
 
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(p => !TITLES.has(p.toLowerCase().replace(/\.$/, '')))
+  const parts = stripPostnominals(name).trim().split(/\s+/).filter(p => !TITLES.has(p.toLowerCase().replace(/\.$/, '')))
   if (parts.length === 0) return ''
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()

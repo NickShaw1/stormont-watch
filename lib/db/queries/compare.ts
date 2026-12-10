@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../client'
-import { CURRENT_MANDATE, mandateStartOf, mlaImg, notServingAsSpeaker } from './helpers'
+import { CURRENT_MANDATE, mandateStartOf, mlaImg, eligibleToVote } from './helpers'
 import { getMembersGroupedByParty, getAllMinisters } from './members'
 import { getQuestionTotalsAllMembers } from './questions'
 import { getTotalExpensesPerMember, getMandateExpenseServiceRows } from './expenses'
@@ -102,7 +102,7 @@ export async function getCompareData(mandate: string = CURRENT_MANDATE): Promise
       WHERE v.mandate = ${mandate}
       AND m.is_current = true
       AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz)
-      AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
     `),
     db.execute(sql`
       SELECT person_id,

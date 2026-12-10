@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Vote, Users, Handshake, PoundSterling, Trophy, Lightbulb, ArrowRight, Scale, PiggyBank, Activity, Wallet, Coins, MessageSquare, Mic, ListChecks, MapPin } from 'lucide-react'
+import { Gauge, Vote, Users, Handshake, PoundSterling, Trophy, Lightbulb, ArrowRight, Scale, PiggyBank, Activity, Wallet, Coins, MessageSquare, Mic, ListChecks, MapPin } from 'lucide-react'
 import {
   getAssemblyStats,
   getPassRateByYear,
@@ -73,12 +73,13 @@ export default async function StatsPageBody({
       { href: '/assembly/expenses', title: 'Expenses', desc: 'Every MLA with published expenses, current and former, ranked by total claimed.', Icon: Coins, tone: 'tnGreen' },
       { href: '/assembly/overall-cost', title: 'Overall cost', desc: `Every MLA of the ${mandate.label} mandate, current and former, ranked by estimated salary plus all published expenses.`, Icon: PiggyBank, tone: 'tnGreen' },
     ] },
-    { group: 'Parliamentary activity', items: [
-      { href: '/assembly/questions', title: 'Questions', desc: `All ${sittingAdjective(mandate)} MLAs except ministers and the Speaker, ranked by questions tabled since the ${mandate.label} mandate began.`, Icon: MessageSquare, tone: 'tnPurple' },
+    { group: 'In the chamber', items: [
+      { href: '/assembly/attendance', title: 'Attendance', desc: `All ${sittingAdjective(mandate)} MLAs except the Speaker, ranked by share of divisions voted in.`, Icon: Gauge, tone: 'tnPurple' },
       { href: '/assembly/sittings', title: 'Sittings', desc: `All ${sittingAdjective(mandate)} MLAs except presiding officers, ranked by plenary sittings spoken in.`, Icon: Mic, tone: 'tnPurple' },
       { href: '/assembly/topics', title: 'Topics', desc: `All ${sittingAdjective(mandate)} MLAs except presiding officers, ranked by topics spoken on.`, Icon: ListChecks, tone: 'tnPurple' },
     ] },
-    { group: 'Constituencies', items: [
+    { group: 'Questions and constituencies', items: [
+      { href: '/assembly/questions', title: 'Questions', desc: `All ${sittingAdjective(mandate)} MLAs except ministers and the Speaker, ranked by questions tabled since the ${mandate.label} mandate began.`, Icon: MessageSquare, tone: 'tnPurple' },
       { href: '/assembly/stats/constituencies', title: 'Constituencies', desc: `Every constituency ranked on attendance, questions, expenses and the number of MLAs who have left across the ${mandate.label} mandate.`, Icon: MapPin, tone: 'tnBlue' },
     ] },
   ]

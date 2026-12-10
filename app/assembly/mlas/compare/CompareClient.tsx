@@ -345,8 +345,12 @@ function SlotCard({
               </span>
               <span className={styles.editBadge} aria-hidden="true"><Pencil size={14} strokeWidth={2.25} /></span>
             </span>
-          ) : (
+          ) : searching ? (
             <span className={styles.slotEmpty}><UserPlus size={44} strokeWidth={1.75} aria-hidden="true" /></span>
+          ) : (
+            <button type="button" className={`${styles.slotEmpty} ${styles.slotAdd}`} onClick={openPicker} tabIndex={-1} aria-hidden="true">
+              <UserPlus size={44} strokeWidth={1.75} aria-hidden="true" />
+            </button>
           )}
         <div className={styles.identity}>
           {selected ? (

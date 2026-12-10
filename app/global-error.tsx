@@ -5,10 +5,8 @@ import './globals.css'
 
 export default function GlobalError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string }
-  reset: () => void
 }) {
   useEffect(() => {
     if (
@@ -78,7 +76,7 @@ export default function GlobalError({
             </p>
             <div style={{ display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' }}>
               <button
-                onClick={reset}
+                onClick={() => window.location.reload()}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',

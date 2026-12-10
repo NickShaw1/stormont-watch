@@ -32,6 +32,7 @@ interface Props {
   avgAttendance: number
   attendanceFloor: number
   notice?: string
+  noticeTitle?: string
 }
 
 const KEYS: { key: VoteKey; label: string; icon: typeof Check }[] = [
@@ -55,7 +56,7 @@ const VOTE_TILE: Record<string, { bg: string; on?: string }> = {
   NO_SHOW: { bg: '#656b72' },
 }
 
-export default function VotingRecordClient({ votes, avgAttendance, attendanceFloor, notice }: Props) {
+export default function VotingRecordClient({ votes, avgAttendance, attendanceFloor, notice, noticeTitle = 'Presiding officer' }: Props) {
   const { basePath } = useMandate()
   const [filter, setFilter] = useState<Filter>('ALL')
   const [from, setFrom] = useState('')
@@ -180,7 +181,7 @@ export default function VotingRecordClient({ votes, avgAttendance, attendanceFlo
         <div className={styles.notice}>
           <span className={`${styles.iconTile} ${styles.noticeIcon}`}><Gavel size={22} strokeWidth={2} aria-hidden="true" /></span>
           <div className={styles.noticeBody}>
-            <p className={styles.noticeTitle}>Presiding officer</p>
+            <p className={styles.noticeTitle}>{noticeTitle}</p>
             <p className={styles.noticeText}>{notice}</p>
           </div>
         </div>

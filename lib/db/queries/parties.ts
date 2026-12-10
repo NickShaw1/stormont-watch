@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../client'
-import { CURRENT_MANDATE, mlaImg, notServingAsSpeaker } from './helpers'
+import { CURRENT_MANDATE, mlaImg, eligibleToVote, partyOn } from './helpers'
 import { matchedOutcome } from '@/lib/bills'
 
 export async function getPartyCohesion(mandate: string = CURRENT_MANDATE): Promise<{ party: string; cohesionPct: number; memberCount: number }[]> {
@@ -15,21 +15,23 @@ export async function getPartyCohesion(mandate: string = CURRENT_MANDATE): Promi
     JOIN (
       SELECT
         v.document_id,
-        m2.party,
+        ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m2.party`)} AS party,
         COUNT(DISTINCT v.vote) FILTER (WHERE v.vote != 'NO_SHOW') = 1 as party_unified
       FROM votes v
       JOIN members m2 ON v.person_id = m2.person_id
+      JOIN divisions d ON d.document_id = v.document_id
       WHERE m2.is_current = true
       AND (m2.assembly_role IS NULL OR m2.assembly_role_end IS NOT NULL)
       AND m2.mandate = ${mandate}
       AND v.vote != 'NO_SHOW'
       AND v.mandate = ${mandate}
-      GROUP BY v.document_id, m2.party
+      GROUP BY 1, 2
     ) party_votes ON m.party = party_votes.party
     WHERE m.is_current = true
     AND (m.assembly_role IS NULL OR m.assembly_role_end IS NOT NULL)
     AND m.mandate = ${mandate}
     AND m.party IS NOT NULL
+    AND m.party != 'Independent'
     GROUP BY m.party
     HAVING COUNT(DISTINCT m.person_id) > 1
     ORDER BY cohesion_pct DESC
@@ -56,15 +58,16 @@ export async function getMostRebelliousMla(mandate: string = CURRENT_MANDATE): P
     WITH party_majority AS (
       SELECT
         v.document_id,
-        m.party,
+        ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)} AS party,
         MODE() WITHIN GROUP (ORDER BY v.vote) FILTER (WHERE v.vote != 'NO_SHOW') as majority_vote
       FROM votes v
       JOIN members m ON v.person_id = m.person_id
+      JOIN divisions d ON d.document_id = v.document_id
       WHERE m.is_current = true
       AND (m.assembly_role IS NULL OR m.assembly_role_end IS NOT NULL)
       AND m.mandate = ${mandate}
       AND v.mandate = ${mandate}
-      GROUP BY v.document_id, m.party
+      GROUP BY 1, 2
     ),
     mla_rebellions AS (
       SELECT
@@ -81,7 +84,8 @@ export async function getMostRebelliousMla(mandate: string = CURRENT_MANDATE): P
         , 1) as rebellion_pct
       FROM votes v
       JOIN members m ON v.person_id = m.person_id
-      JOIN party_majority pm ON v.document_id = pm.document_id AND m.party = pm.party
+      JOIN divisions d ON d.document_id = v.document_id
+      JOIN party_majority pm ON v.document_id = pm.document_id AND pm.party = ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)}
       WHERE m.is_current = true
       AND (m.assembly_role IS NULL OR m.assembly_role_end IS NOT NULL)
       AND m.party != 'Independent'
@@ -215,18 +219,17 @@ export async function getPartyBySlug(slug: string, mandate: string = CURRENT_MAN
     SELECT
       m.person_id, m.full_name, m.img_url, m.constituency,
       m.assembly_role, m.assembly_role_end,
-      -- Only the Speaker is excluded (they don't vote by convention, so their card shows
-      -- n/a); Deputy/Principal Deputy Speaker do vote regularly and get a real percentage.
+      -- Only the Speaker is excluded (their card shows n/a).
       CASE
         WHEN m.assembly_role = 'Speaker' AND m.assembly_role_end IS NULL THEN NULL
         ELSE ROUND(
           COUNT(v.id) FILTER (WHERE v.vote != 'NO_SHOW' AND
             (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz) AND
-            ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+            ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
           ) * 100.0 /
           NULLIF(COUNT(v.id) FILTER (WHERE
             (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz) AND
-            ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+            ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
           ), 0)
         )
       END as attendance_pct,
@@ -235,11 +238,11 @@ export async function getPartyBySlug(slug: string, mandate: string = CURRENT_MAN
         ELSE
           COUNT(v.id) FILTER (WHERE v.vote != 'NO_SHOW' AND
             (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz) AND
-            ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+            ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
           ) * 100.0 /
           NULLIF(COUNT(v.id) FILTER (WHERE
             (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz) AND
-            ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+            ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
           ), 0)
       END as attendance_exact
     FROM members m
@@ -320,12 +323,10 @@ export async function getPartyAssemblyStats(party: string, mandate: string = CUR
       WHERE m.mandate = ${mandate}
       AND v.mandate = ${mandate}
       AND d.mandate = ${mandate}
-      AND m.party = ${party}
+      AND ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)} = ${party}
       AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::date)
       AND (m.mandate_end IS NULL OR d.division_date::date <= m.mandate_end::date)
-      -- Only the Speaker is excluded (they don't vote by convention); Deputy/Principal Deputy
-      -- Speaker do vote regularly, so their full record counts, including while presiding.
-      AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
     `),
     db.execute(sql`
       SELECT person_id, full_name, attendance_pct, present, total, constituency
@@ -348,11 +349,13 @@ export async function getPartyAssemblyStats(party: string, mandate: string = CUR
           ) as rnk_low
         FROM votes v
         JOIN members m ON m.person_id = v.person_id
+        JOIN divisions d ON d.document_id = v.document_id
         WHERE m.mandate = ${mandate}
         AND v.mandate = ${mandate}
         AND m.party = ${party}
         AND m.is_current = true
-        AND (m.assembly_role IS NULL OR m.assembly_role NOT ILIKE '%speaker%' OR m.assembly_role_end IS NOT NULL)
+        AND (m.assembly_role IS DISTINCT FROM 'Speaker' OR m.assembly_role_end IS NOT NULL)
+        AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
         AND NOT EXISTS (
           SELECT 1 FROM ministers mi
           WHERE mi.person_id = m.person_id
@@ -377,12 +380,10 @@ export async function getPartyAssemblyStats(party: string, mandate: string = CUR
       WHERE m.mandate = ${mandate}
       AND v.mandate = ${mandate}
       AND d.mandate = ${mandate}
-      AND m.party = ${party}
+      AND ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)} = ${party}
       AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::date)
       AND (m.mandate_end IS NULL OR d.division_date::date <= m.mandate_end::date)
-      -- Only the Speaker is excluded (they don't vote by convention); Deputy/Principal Deputy
-      -- Speaker do vote regularly, so their full record counts, including while presiding.
-      AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
       GROUP BY DATE_TRUNC('month', d.division_date)
       ORDER BY month_date ASC
     `),
@@ -396,9 +397,9 @@ export async function getPartyAssemblyStats(party: string, mandate: string = CUR
       FROM divisions d
       JOIN votes v ON v.document_id = d.document_id AND v.mandate = ${mandate}
       JOIN members m ON m.person_id = v.person_id AND m.mandate = ${mandate}
-      WHERE m.party = ${party}
+      WHERE ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)} = ${party}
       AND d.mandate = ${mandate}
-      AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
       GROUP BY d.document_id, d.subject, d.title, d.division_date, d.outcome
       ORDER BY d.division_date DESC
       LIMIT 5
@@ -418,7 +419,7 @@ export async function getPartyAssemblyStats(party: string, mandate: string = CUR
       AND d.mandate = ${mandate}
       AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::date)
       AND (m.mandate_end IS NULL OR d.division_date::date <= m.mandate_end::date)
-      AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
       GROUP BY DATE_TRUNC('month', d.division_date)
     `),
   ])
@@ -484,7 +485,7 @@ export async function getPartyAssemblyStats(party: string, mandate: string = CUR
 }
 
 // Mean of each current MLA's own attendance, by party, to one decimal: the same figure as each
-// party page (only the Speaker is excluded, and a serving Speaker is dropped entirely).
+// party page (divisions a member could not vote in are excluded, and a serving Speaker is dropped entirely).
 export async function getPartyAttendanceAll(mandate: string = CURRENT_MANDATE): Promise<{ party: string; attendancePct: number; memberCount: number }[]> {
   const result = await db.execute(sql`
     SELECT
@@ -506,7 +507,7 @@ export async function getPartyAttendanceAll(mandate: string = CURRENT_MANDATE): 
       AND m.party IS NOT NULL
       AND NOT (COALESCE(m.assembly_role, '') = 'Speaker' AND m.assembly_role_end IS NULL)
       AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::date)
-      AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
       GROUP BY m.person_id, m.party
     ) per_mla
     GROUP BY party
@@ -523,7 +524,7 @@ export async function getPartyAttendanceAll(mandate: string = CURRENT_MANDATE): 
 export async function getAllPartyAttendanceTrends(mandate: string = CURRENT_MANDATE): Promise<{ party: string; month: string; attendancePct: number; memberCount: number }[]> {
   const result = await db.execute(sql`
     SELECT
-      m.party,
+      ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)} AS party,
       TO_CHAR(DATE_TRUNC('month', d.division_date), 'Mon YYYY') as month,
       DATE_TRUNC('month', d.division_date) as month_date,
       COUNT(DISTINCT m.person_id) as member_count,
@@ -540,10 +541,8 @@ export async function getAllPartyAttendanceTrends(mandate: string = CURRENT_MAND
     AND m.party IS NOT NULL
     AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::date)
     AND (m.mandate_end IS NULL OR d.division_date::date <= m.mandate_end::date)
-    -- Only the Speaker is excluded (they don't vote by convention); Deputy/Principal Deputy
-    -- Speaker do vote regularly, so their full record counts, including while presiding.
-    AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
-    GROUP BY m.party, DATE_TRUNC('month', d.division_date)
+    AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
+    GROUP BY 1, 2, 3
     ORDER BY month_date ASC
   `)
   type Row = { party: string; month: string; attendance_pct: unknown; member_count: unknown }
@@ -561,17 +560,18 @@ function partyMajorityCtes(mandate: string) {
   return sql`party_votes AS (
       SELECT
         v.document_id,
-        m.party,
+        ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)} AS party,
         COUNT(*) FILTER (WHERE v.vote = 'AYE') AS ayes,
         COUNT(*) FILTER (WHERE v.vote = 'NO') AS noes,
         COUNT(*) FILTER (WHERE v.vote = 'ABSTAINED') AS abstains,
         COUNT(*) FILTER (WHERE v.vote = 'NO_SHOW') AS noshows
       FROM votes v
       JOIN members m ON m.person_id = v.person_id
+      JOIN divisions d ON d.document_id = v.document_id
       WHERE m.mandate = ${mandate}
         AND m.party IS NOT NULL
         AND v.mandate = ${mandate}
-      GROUP BY v.document_id, m.party
+      GROUP BY 1, 2
     ),
     division_majorities AS (
       SELECT
@@ -811,7 +811,7 @@ export interface PartyTrendRanks {
 export async function getPartyTrendRanks(party: string, mandate: string = CURRENT_MANDATE): Promise<PartyTrendRanks | null> {
   const result = await db.execute(sql`
     SELECT
-      m.party,
+      ${partyOn(sql`v.person_id`, sql`d.division_date`, sql`m.party`)} AS party,
       TO_CHAR(DATE_TRUNC('month', d.division_date), 'Mon YYYY') as month,
       COUNT(CASE WHEN v.vote != 'NO_SHOW' THEN 1 END) as present,
       COUNT(*) as total
@@ -824,8 +824,8 @@ export async function getPartyTrendRanks(party: string, mandate: string = CURREN
     AND m.party IS NOT NULL
     AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::date)
     AND (m.mandate_end IS NULL OR d.division_date::date <= m.mandate_end::date)
-    AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
-    GROUP BY m.party, DATE_TRUNC('month', d.division_date)
+    AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
+    GROUP BY 1, 2
   `)
   type Row = { party: string; month: string; present: string; total: string }
   const rows = result.rows as Row[]

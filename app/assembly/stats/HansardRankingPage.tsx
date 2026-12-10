@@ -36,8 +36,8 @@ export default async function HansardRankingPage({ mandate, metric, basePath }: 
       sub={<>{sittings ? 'Plenary sittings spoken in' : 'Topics spoken on'} by every {sittingAdjective(mandate)} MLA since the {mandate.label} mandate began. Excludes presiding officers. Data sourced from Hansard.</>}
       stats={rows.length > 0 ? [
         { tone: sittings ? rankTones.blue : rankTones.purple, icon: Icon, label: sittings ? 'Sittings spoken in' : 'Topics spoken on', figure: total.toLocaleString('en-GB'), sub: `by ${rows.length} MLAs, each counted once` },
-        { tone: rankTones.amber, icon: Crown, label: `Most ${noun}`, person: { href: `${basePath}/assembly/mlas/${top.id}`, personId: top.id, fullName: top.fullName, party: top.party, constituency: top.constituency, imgUrl: top.imgUrl, kind: 'top', pct: 100, value: `${top.value.toLocaleString('en-GB')} ${noun}`, context: `top of ${rows.length} MLAs` } },
-        { tone: rankTones.grey, icon: ArrowDown, label: `Fewest ${noun}`, person: { href: `${basePath}/assembly/mlas/${bottom.id}`, personId: bottom.id, fullName: bottom.fullName, party: bottom.party, constituency: bottom.constituency, imgUrl: bottom.imgUrl, kind: 'low', pct: top.value > 0 ? (bottom.value / top.value) * 100 : 0, value: `${bottom.value.toLocaleString('en-GB')} ${noun}`, context: `lowest of ${rows.length} MLAs` } },
+        { tone: rankTones.amber, icon: Crown, label: `Most ${noun}`, person: { href: `${basePath}/assembly/mlas/${top.id}`, personId: top.id, fullName: top.fullName, party: top.party, constituency: top.constituency, imgUrl: top.imgUrl, value: top.display, context: `top of ${rows.length} MLAs` } },
+        { tone: rankTones.grey, icon: ArrowDown, label: `Fewest ${noun}`, person: { href: `${basePath}/assembly/mlas/${bottom.id}`, personId: bottom.id, fullName: bottom.fullName, party: bottom.party, constituency: bottom.constituency, imgUrl: bottom.imgUrl, value: bottom.display, context: `lowest of ${rows.length} MLAs` } },
       ] : []}
     >
       <RankingList rows={rankRows(rows, r => r.value)} ariaLabel={`MLA ${noun} ranked list`} countSuffix=" on record" />

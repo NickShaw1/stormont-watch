@@ -38,11 +38,13 @@ interface Props {
   showService?: boolean
   filterable?: boolean
   partyOptions?: string[]
+  cards?: boolean
+  detailUnit?: string
 }
 
 const partyShort = (p: string) => abbreviateParty(p) || p
 
-export default function RankingList({ rows, ariaLabel, countSuffix = '', toolbarTop, toolbar, note, after, dirty = false, onClear, showService = false, filterable = true, partyOptions }: Props) {
+export default function RankingList({ rows, ariaLabel, countSuffix = '', toolbarTop, toolbar, note, after, dirty = false, onClear, showService = false, filterable = true, partyOptions, cards = false, detailUnit = '' }: Props) {
   const { basePath } = useMandate()
   const [party, setParty] = useState('ALL')
   const parties = partyOptions ?? orderedParties(rows)
@@ -109,8 +111,25 @@ export default function RankingList({ rows, ariaLabel, countSuffix = '', toolbar
         </div>
       )}
 
-      <ol className={styles.rlList} aria-label={ariaLabel}>
-        {shown.map((r) => (
+      <ol className={cards ? styles.rcGrid : styles.rlList} aria-label={ariaLabel}>
+        {shown.map((r) => cards ? (
+          <li key={r.id} className={styles.rcCard} style={{ ['--pc' as string]: partyBorderColor(r.party) }}>
+            <span className={styles.rlRank}>{r.rank ?? '-'}</span>
+            <span className={styles.rankPhoto}><MlaPhoto name={r.fullName} imgUrl={r.imgUrl ?? ''} size={128} decorative square personId={r.id} /></span>
+            <span className={styles.rcWho}>
+              <Link href={`${basePath}/assembly/mlas/${r.id}`} className={styles.rlName}>{formatMemberName(r.fullName)}</Link>
+              <span className={styles.rcMeta}>
+                {r.party && <span className="party-pill" data-party={abbreviateParty(r.party)}><PartyName party={r.party} /></span>}
+                {r.constituency && <span className={styles.rcConst}>{formatConstituency(r.constituency)}</span>}
+              </span>
+            </span>
+            <span className={styles.rcValue}>
+              <b className={styles.rlNum}>{r.display}</b>
+              {r.detail && <span className={styles.rcDetail}>{r.detail}{detailUnit && <span className={styles.rcUnit}> {detailUnit}</span>}</span>}
+            </span>
+            <span className={styles.rcBar} aria-hidden="true"><i style={{ width: `${Math.round((r.value / max) * 100)}%` }} /></span>
+          </li>
+        ) : (
           <li key={r.id} className={`${styles.rlRow} ${showService ? styles.rlWithService : ''}`} data-former={r.note ? '' : undefined} style={{ ['--pc' as string]: partyBorderColor(r.party) }}>
             <span className={styles.rlRank}>{r.rank ?? '-'}</span>
             <span className={styles.rankPhoto}><MlaPhoto name={r.fullName} imgUrl={r.imgUrl ?? ''} size={128} decorative square personId={r.id} /></span>

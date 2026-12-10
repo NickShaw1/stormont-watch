@@ -11,7 +11,7 @@ const SECTION_PATHS = [
   '/assembly/votes', '/assembly/mlas', '/assembly/bills', '/assembly/parties',
   '/assembly/structure', '/assembly/constituencies', '/assembly/stats', '/assembly/stats/spending',
   '/assembly/stats/activity', '/assembly/stats/voting', '/assembly/stats/constituencies', '/assembly/salaries',
-  '/assembly/overall-cost', '/assembly/expenses', '/assembly/questions',
+  '/assembly/overall-cost', '/assembly/expenses', '/assembly/attendance', '/assembly/questions',
   '/assembly/sittings', '/assembly/topics',
 ]
 
@@ -37,6 +37,7 @@ const STATIC_URLS: MetadataRoute.Sitemap = [
   { url: `${BASE}/assembly/salaries`, changeFrequency: 'monthly', priority: 0.7 },
   { url: `${BASE}/assembly/overall-cost`, changeFrequency: 'monthly', priority: 0.7 },
   { url: `${BASE}/assembly/expenses`, changeFrequency: 'monthly', priority: 0.7 },
+  { url: `${BASE}/assembly/attendance`, changeFrequency: 'daily', priority: 0.7 },
   { url: `${BASE}/assembly/questions`, changeFrequency: 'daily', priority: 0.7 },
   { url: `${BASE}/assembly/sittings`, changeFrequency: 'daily', priority: 0.7 },
   { url: `${BASE}/assembly/topics`, changeFrequency: 'daily', priority: 0.7 },

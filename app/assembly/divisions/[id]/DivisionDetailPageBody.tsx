@@ -1,18 +1,19 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { CheckCircle2, XCircle, MinusCircle, CalendarDays, User, FileText, ArrowUpRight, ArrowRight, Pencil, Scale, Megaphone, Stamp, Landmark } from 'lucide-react'
+import { CheckCircle2, XCircle, MinusCircle, CalendarDays, FileText, ArrowUpRight, ArrowRight, Pencil, Scale, Megaphone, Stamp } from 'lucide-react'
 import { eq } from 'drizzle-orm'
-import { getDivisionWithVotes, getHansardReportId, getAmendmentMotionTexts } from '@/lib/db/queries'
+import { getDivisionWithVotes, getTablerParties, getHansardReportId, getAmendmentMotionTexts } from '@/lib/db/queries'
 import { db } from '@/lib/db/client'
 import * as schema from '@/lib/db/schema'
 import { isPassed } from '@/lib/bills'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatMemberName } from '@/lib/format'
 import { formatDivisionSubject } from '@/lib/utils/formatSubject'
 import { formatTabledBy } from '@/lib/utils/formatNames'
 import type { Mandate } from '@/lib/constants/mandates'
 import LobbiesClient from './LobbiesClient'
 import MobileVote from './MobileVote'
 import TabledBy from './TabledBy'
+import PhoneFacts from './PhoneFacts'
 import PetitionNotice from './PetitionNotice'
 import CrossCommunityNotice from './CrossCommunityNotice'
 import { failedDespiteMajority, MAJORITY_NOT_ENOUGH } from '@/lib/utils/crossCommunity'
@@ -124,10 +125,14 @@ export default async function DivisionDetailPageBody({
   const verdict = passed === null ? 'No outcome' : passed ? 'Passed' : 'Failed'
   const outcomeNote = division.outcome && !/^(passed|failed)$/i.test(division.outcome.trim()) ? division.outcome.trim() : null
 
+  const chairShort = division.chairName ? formatMemberName(division.chairName) : null
+  const chairName = chairShort && !chairShort.includes(' ') ? division.chairName : chairShort
+
   const raw = division.title ?? division.subject
   const { title: displayTitle, subtitle } = formatDivisionSubject(raw)
   const tabledByClean = formatTabledBy(division.tabledBy)
   const committeeMotion = /^Committee Motion$/i.test(division.motionCategory ?? '')
+  const tablerParties = committeeMotion ? [] : await getTablerParties(division.tabledBy, division.divisionDate, mandate.id)
   const committeeName = committeeMotion ? /^Committee Chair - (.+)$/i.exec(division.tabledByRole ?? '')?.[1] ?? null : null
 
   const statutory = /^The draft /i.test(division.title ?? '') || /^Prayer of Annulment:/i.test(division.title ?? '') || /^Applicability Motion/i.test(division.title ?? '')
@@ -216,54 +221,61 @@ export default async function DivisionDetailPageBody({
           <header className={styles.head}>
             <span className={styles.eyebrow}>Division {documentId}</span>
             <h1 className={styles.h1} id="division-title">{displayTitle}</h1>
-            <ul className={styles.chips} aria-label="Type">
-              <li><span className={styles.pill} data-cat={cat}><CatIcon size={14} strokeWidth={2} aria-hidden="true" />{catLabel}</span></li>
-              {subtitle && <li><span className={styles.pill} data-cat="neutral"><Pencil size={14} strokeWidth={2} aria-hidden="true" />{subtitle}</span></li>}
-            </ul>
-            <ul className={styles.facts} aria-label="Details">
-              <li className={styles.fact}>
-                <span className={`${styles.iconTile} ${styles.tnBlue}`}><CalendarDays size={18} strokeWidth={2} aria-hidden="true" /></span>
-                <span className={styles.factBody}>
-                  <span className={styles.factLabel}>Date</span>
-                  <span className={styles.factValue}>{formatDate(division.divisionDate.toISOString())}</span>
-                </span>
-              </li>
-              {tabledByClean && (
-                <li className={styles.fact}>
-                  <span className={`${styles.iconTile} ${styles.tnPurple}`}><User size={18} strokeWidth={2} aria-hidden="true" /></span>
-                  <span className={styles.factBody}>
-                    <span className={styles.factLabel}>Tabled by</span>
-                    <TabledBy names={tabledByClean.split(', ')} />
-                    {committeeName && <span className={styles.factSub}>Chair of the {committeeName}</span>}
-                  </span>
-                </li>
-              )}
-              {parentBill?.[0] && billStage[0]?.billId && (
-                <li className={styles.fact}>
-                  <span className={`${styles.iconTile} ${styles.tnPurple}`}><Landmark size={18} strokeWidth={2} aria-hidden="true" /></span>
-                  <span className={styles.factBody}>
-                    <span className={styles.factLabel}>Bill</span>
-                    <Link href={`${basePath}/assembly/bills/${billSlug(billStage[0].billId)}`} className={`${styles.factValue} ${styles.factLink}`}>
-                      {parentBill[0].shortTitle}
-                      <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-                    </Link>
-                  </span>
-                </li>
-              )}
+            <div className={styles.metaRow}>
+              <ul className={styles.chips} aria-label="Details">
+                <li><span className={styles.pill} data-cat={cat}><CatIcon size={14} strokeWidth={2} aria-hidden="true" />{catLabel}</span></li>
+                {subtitle && <li><span className={styles.pill} data-cat="neutral"><Pencil size={14} strokeWidth={2} aria-hidden="true" />{subtitle}</span></li>}
+                <li><span className={styles.pill} data-cat="neutral"><CalendarDays size={14} strokeWidth={2} aria-hidden="true" />{formatDate(division.divisionDate.toISOString())}</span></li>
+              </ul>
               {officialReportUrl && (
-                <li className={styles.fact}>
-                  <span className={`${styles.iconTile} ${styles.tnGreen}`}><FileText size={18} strokeWidth={2} aria-hidden="true" /></span>
-                  <span className={styles.factBody}>
-                    <span className={styles.factLabel}>Report</span>
-                    <a href={officialReportUrl} target="_blank" rel="noopener noreferrer" className={`${styles.factValue} ${styles.factLink}`}>
-                      Official Report
-                      <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </a>
-                  </span>
-                </li>
+                <a href={officialReportUrl} target="_blank" rel="noopener noreferrer" className={styles.reportLink}>
+                  Official Report
+                  <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
               )}
-            </ul>
+            </div>
+            {(tabledByClean || chairName || (parentBill?.[0] && billStage[0]?.billId)) && (
+              <dl className={styles.credits}>
+                {parentBill?.[0] && billStage[0]?.billId && (
+                  <div className={styles.credit}>
+                    <dt className={styles.creditLabel}>Bill</dt>
+                    <dd className={styles.creditValue}>
+                      <Link href={`${basePath}/assembly/bills/${billSlug(billStage[0].billId)}`} className={styles.creditLink}>
+                        {parentBill[0].shortTitle}
+                        <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+                      </Link>
+                    </dd>
+                  </div>
+                )}
+                {chairName && (
+                  <div className={styles.credit}>
+                    <dt className={styles.creditLabel}>Chaired by</dt>
+                    <dd className={styles.creditValue}>
+                      <span className={styles.creditName}>{chairName}{division.chairRole && ','}</span>{' '}
+                      {division.chairRole && <span className={styles.creditSub}>{division.chairRole}</span>}
+                    </dd>
+                  </div>
+                )}
+                {tabledByClean && (
+                  <div className={styles.credit}>
+                    <dt className={styles.creditLabel}>Tabled by</dt>
+                    <dd className={styles.creditValue}>
+                      <TabledBy names={tabledByClean.split(', ')} parties={tablerParties} suffix={committeeName ? `Chair of the ${committeeName}` : null} />
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            <PhoneFacts
+              tablers={tabledByClean ? tabledByClean.split(', ') : []}
+              parties={tablerParties}
+              committeeName={committeeName}
+              chairName={chairName}
+              chairRole={division.chairRole}
+              billHref={parentBill?.[0] && billStage[0]?.billId ? `${basePath}/assembly/bills/${billSlug(billStage[0].billId)}` : null}
+              reportUrl={officialReportUrl}
+            />
           </header>
 
           {ballots.length > 0 && (

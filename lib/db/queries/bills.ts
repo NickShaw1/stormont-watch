@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { db } from '../client'
 import { hansardReports } from '../schema'
-import { CURRENT_MANDATE, mandateStartOf, effectiveStageDate, stageWasHeld } from './helpers'
+import { CURRENT_MANDATE, mandateStartOf, effectiveStageDate, partyOn, stageWasHeld } from './helpers'
 
 export async function getAllBills(mandate: string = CURRENT_MANDATE) {
   const result = await db.execute(sql`
@@ -188,12 +188,12 @@ export async function getBillTablers(billId: string) {
       t.person_id,
       t.tabler_name,
       t.tabler_title,
-      m.party,
+      ${partyOn(sql`t.person_id`, effectiveStageDate('bs'), sql`m.party`)} AS party,
       m.img_url,
       m.constituency
     FROM bill_item_tablers t
     JOIN bill_stages bs ON bs.document_id = t.document_id
-    LEFT JOIN members m ON m.person_id = t.person_id
+    LEFT JOIN members m ON m.person_id = t.person_id AND m.mandate = t.mandate
     WHERE bs.bill_id = ${billId}
     ORDER BY t.document_id, t.tabler_order
   `)

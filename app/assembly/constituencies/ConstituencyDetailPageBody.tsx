@@ -642,7 +642,7 @@ export default async function ConstituencyDetailPageBody({
                   <span className={`${statsStyles.iconTile} ${statsStyles.tnGreen}`}><Gauge size={22} strokeWidth={2} aria-hidden="true" /></span>
                   <div className={`${statsStyles.tileTitles} ${styles.timeTitles}`}>
                     <h3 className={statsStyles.tileTitle} id="constituency-time-attendance">Attendance, month by month</h3>
-                    <p className={statsStyles.tileSub}>Share of divisions each month that {name}&apos;s MLAs took part in (solid line) against every MLA in the Assembly (dotted line). The Speaker is left out while presiding.</p>
+                    <p className={statsStyles.tileSub}>Share of divisions each month that {name}&apos;s MLAs took part in (solid line) against every MLA in the Assembly (dotted line). The Speaker, and Deputy Speakers while in the chair, are left out as they cannot vote.</p>
                   </div>
                   <div className={styles.timeSides}>
                     {here.pooledAttendance !== null && sideStat('Mandate average', `${decimal(here.pooledAttendance)}%`)}
@@ -826,7 +826,7 @@ export default async function ConstituencyDetailPageBody({
             </div>
             <div className={`${styles.notes} ${styles.notesWide}`}>
               <p className={styles.note}>
-                Attendance counts every division from the day an MLA took their seat to the day they left, pooled across all of them. The Speaker is left out while presiding.
+                Attendance counts every division from the day an MLA took their seat to the day they left, pooled across all of them. The Speaker, and Deputy Speakers while in the chair, are left out as they cannot vote.
               </p>
               <p className={styles.note}>
                 Questions are per MLA per month in office, so a seat that changed hands is not marked down for months when nobody held it. Months when an MLA was a minister or the Speaker are left out, as are months with fewer than {MIN_SITTING_QUESTIONS} questions across the whole Assembly, which is how a month when the Assembly did not sit is recognised. Expenses are the total of every published figure for each MLA who held a seat, including costs paid after they left, {expensesLabel}.

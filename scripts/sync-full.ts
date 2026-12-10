@@ -29,6 +29,7 @@ import { syncBillTablers } from './sync-bill-tablers'
 import { syncBillDecisions } from './sync-bill-decisions'
 import { syncBillHansard } from './sync-bill-hansard'
 import { syncDivisionPetitions } from './sync-division-petitions'
+import { syncDivisionChairs } from './sync-division-chairs'
 import { syncHansardContributions } from './sync-hansard-contributions'
 import { syncQuestionStats } from './sync-question-stats'
 import { apiRoleToSalaryRole } from '../lib/salaries'
@@ -438,6 +439,7 @@ async function main() {
   await runSync('syncRegisteredInterests', () => syncRegisteredInterests(db))
   await runSync('syncDivisionsAndVotes', () => syncDivisionsAndVotes(db))
   await runSync('syncDivisionPetitions', () => syncDivisionPetitions(db, true))
+  await runSync('syncDivisionChairs', () => syncDivisionChairs(db))
   await runSync('syncBills', () => syncBills(db, false, CUTOFF))
   await runSync('syncBillCommitteeItems', () => syncBillCommitteeItems(db, CUTOFF))
   await runSync('syncBillTablers', () => syncBillTablers(db, true))

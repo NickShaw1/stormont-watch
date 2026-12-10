@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CheckCircle2, Handshake, Scale, Users, CalendarCheck, ArrowLeftRight, Gauge, ArrowRight, Info, Flame, Split, ChevronDown } from 'lucide-react'
+import { CheckCircle2, Handshake, Scale, Users, CalendarCheck, ArrowLeftRight, Gauge, ArrowRight, Info, Flame, Split, ChevronDown, Gavel } from 'lucide-react'
 import {
   getMlaLeaderboard,
   getAverageAttendance,
@@ -14,6 +14,7 @@ import {
   getPartyAgreedDivisions,
   getBigTwoAgreedDivisions,
   getMlaPairAgreement,
+  getDeputySpeakerChairing,
 } from '@/lib/db/queries'
 import RankingTile from '../RankingTile'
 import PartyBars from '../PartyBars'
@@ -24,7 +25,7 @@ import BlocTrends from '../BlocTrends'
 import PhoneSections from '../PhoneSections'
 import MlaPhoto from '@/components/MlaPhoto'
 import PartyName from '@/components/PartyName'
-import { formatMemberName, abbreviateParty, formatDate } from '@/lib/format'
+import { formatMemberName, abbreviateParty, formatDate, formatConstituency } from '@/lib/format'
 import { formatDivisionSubject } from '@/lib/utils/formatSubject'
 import { isPassed } from '@/lib/bills'
 import styles from '../statsKit.module.css'
@@ -38,7 +39,7 @@ export default async function VotingPageBody({
   mandate: Mandate
   basePath: string
 }) {
-  const [leaderboard, avgAttendance, partyCohesion, rebelliousMla, crossCommunity, crossCommunityTrends, partyAttendance, partyAlignment, bigTwoAgreement, blocAgreement, agreedDivisions, bigTwoAgreedDivisions, pairAgreement] = await Promise.all([
+  const [leaderboard, avgAttendance, partyCohesion, rebelliousMla, crossCommunity, crossCommunityTrends, partyAttendance, partyAlignment, bigTwoAgreement, blocAgreement, agreedDivisions, bigTwoAgreedDivisions, pairAgreement, deputySpeakers] = await Promise.all([
     getMlaLeaderboard(mandate.id),
     getAverageAttendance(mandate.id),
     getPartyCohesion(mandate.id),
@@ -52,6 +53,7 @@ export default async function VotingPageBody({
     getPartyAgreedDivisions(mandate.id),
     getBigTwoAgreedDivisions(mandate.id),
     getMlaPairAgreement(mandate.id),
+    getDeputySpeakerChairing(mandate.id),
   ])
 
   type RawDivisionRow = { document_id?: string; documentId?: string; subject?: string }
@@ -77,7 +79,7 @@ export default async function VotingPageBody({
         <div className={styles.sectionHead}>
           <span className={styles.eyebrow}>Individual performance</span>
           <h2 className={styles.h2} id="attendance-heading">Attendance and voting</h2>
-          <p className={styles.sectionSub}>Who shows up, who votes Aye and who votes No. The top five {sittingAdjective(mandate)} MLAs for each measure, excluding presiding officers. Below, the pairs of MLAs who vote most and least alike.</p>
+          <p className={styles.sectionSub}>Who shows up, who votes Aye and who votes No. The top five {sittingAdjective(mandate)} MLAs for each measure, excluding the Speaker. Divisions a Deputy Speaker chaired are not counted in their attendance. Below, the pairs of MLAs who vote most and least alike.</p>
         </div>
         <div className={styles.bento}>
           <section className={`${styles.span7} ${styles.tile}`} aria-labelledby="ranking-heading">
@@ -86,6 +88,7 @@ export default async function VotingPageBody({
               <h3 className={styles.tileTitle} id="ranking-heading">MLA rankings</h3>
             </div>
             <RankingTile data={leaderboard} />
+            <Link href={`${basePath}/assembly/attendance`} className={styles.linkPill}>Full attendance rankings<ArrowRight size={16} strokeWidth={2} aria-hidden="true" /></Link>
             <div className={styles.note}>
               <Info size={18} strokeWidth={2} aria-hidden="true" />
               <p>Ministers may record lower division attendance due to Executive and departmental responsibilities.</p>
@@ -97,10 +100,61 @@ export default async function VotingPageBody({
                 <span className={`${styles.iconTile} ${styles.tnBlue}`}><CalendarCheck size={22} strokeWidth={2} aria-hidden="true" /></span>
                 <div className={styles.tileTitles}>
                   <h3 className={styles.tileTitle} id="party-att-heading">Party attendance</h3>
-                  <p className={styles.tileSub}>Average attendance of each party&apos;s {sittingAdjective(mandate)} MLAs at divisions, excluding the Speaker.</p>
+                  <p className={styles.tileSub}>Average attendance of each party&apos;s {sittingAdjective(mandate)} MLAs at divisions, excluding the Speaker, and Deputy Speakers while in the chair.</p>
                 </div>
               </div>
               <PartyBars rows={partyAttendance.map((r) => ({ party: r.party, value: r.attendancePct }))} format={(v) => `${v.toFixed(1)}%`} label="Average attendance by party" />
+            </section>
+          )}
+          {deputySpeakers.length > 0 && (
+            <section className={`${styles.span12} ${styles.tile}`} aria-labelledby="deputy-heading">
+              <div className={styles.tileHead}>
+                <span className={`${styles.iconTile} ${styles.tnAmber}`}><Gavel size={22} strokeWidth={2} aria-hidden="true" /></span>
+                <div className={styles.tileTitles}>
+                  <h3 className={styles.tileTitle} id="deputy-heading">Deputy Speakers in the chair</h3>
+                  <p className={styles.tileSub}>Deputy Speakers sometimes chair Assembly sittings in place of the Speaker. They cannot vote while doing so, and those divisions are not counted in their attendance.</p>
+                </div>
+              </div>
+              <ul className={styles.deputyGrid}>
+                {deputySpeakers.map((d) => {
+                  const split = [
+                    { key: 'voted', label: 'Voted', n: d.present },
+                    { key: 'missed', label: 'Missed', n: d.total - d.present },
+                    { key: 'chaired', label: 'Chaired', n: d.chaired },
+                  ]
+                  return (
+                    <li key={d.personId} className={styles.deputyCard}>
+                      <div className={styles.deputyHead}>
+                        <span className={styles.rankPhoto}><MlaPhoto name={d.fullName} imgUrl={d.imgUrl ?? ''} size={128} decorative square personId={d.personId} /></span>
+                        <span className={styles.rankWho}>
+                          <Link href={`${basePath}/assembly/mlas/${d.personId}`} className={styles.rankName}>{formatMemberName(d.fullName)}</Link>
+                          <span className={styles.rankMeta}>
+                            {d.party && <span className="party-pill" data-party={abbreviateParty(d.party)}><PartyName party={d.party} /></span>}
+                            {d.constituency && <span className={styles.rankConst}>{formatConstituency(d.constituency)}</span>}
+                          </span>
+                        </span>
+                        <ArrowRight className={styles.rankArrow2} size={18} strokeWidth={2} aria-hidden="true" />
+                      </div>
+                      <div className={styles.pairFigure}>
+                        <b>{d.attendancePct === null ? 'N/A' : `${d.attendancePct}%`}</b>
+                        <span>attendance</span>
+                        <span className={styles.deputyCount}>{d.present.toLocaleString('en-GB')} of {d.total.toLocaleString('en-GB')} votes</span>
+                      </div>
+                      <div className={styles.deputyBar} aria-hidden="true">
+                        {split.filter((x) => x.n > 0).map((x) => <span key={x.key} data-kind={x.key} style={{ flex: x.n }} />)}
+                      </div>
+                      <dl className={styles.deputySplit}>
+                        {split.map((x) => (
+                          <div key={x.key}>
+                            <dt><i data-kind={x.key} aria-hidden="true" />{x.label}</dt>
+                            <dd>{x.n.toLocaleString('en-GB')}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </li>
+                  )
+                })}
+              </ul>
             </section>
           )}
           <section className={`${styles.span12} ${styles.tile}`} aria-label="Who votes alike">
@@ -286,7 +340,7 @@ export default async function VotingPageBody({
             <li className={styles.hItem}>
               <div className={styles.hHead}><span className={`${styles.iconTile} ${styles.tnGreen}`}><Gauge size={20} strokeWidth={2} aria-hidden="true" /></span><span className={styles.hLabel}>Attendance</span></div>
               <span className={styles.hFigure}>{avgAttendance}%</span>
-              <span className={styles.hSub}>average of {sittingAdjective(mandate)} MLAs, not counting the Speaker&apos;s time in office</span>
+              <span className={styles.hSub}>average of {sittingAdjective(mandate)} MLAs, not counting time as Speaker or in the chair</span>
             </li>
             <li className={styles.hItem}>
               <div className={styles.hHead}><span className={`${styles.iconTile} ${styles.tnTeal}`}><Handshake size={20} strokeWidth={2} aria-hidden="true" /></span><span className={styles.hLabel}>SF and DUP</span></div>

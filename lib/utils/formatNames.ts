@@ -1,5 +1,11 @@
+const POSTNOMINALS = /(?:,?\s+(?:OBE|MBE|CBE|KBE|DBE|BEM|MC|KC|QC))+\s*$/
+
+export function stripPostnominals(name: string): string {
+  return name.replace(POSTNOMINALS, '')
+}
+
 export function stripHonorifics(name: string): string {
-  return name
+  return stripPostnominals(name)
     .replace(/^(Mr|Mrs|Ms|Miss|Dr|Prof|Rev|Sir|Dame|Lord|Lady|Baroness|Baron)\s+/i, '')
     .trim()
 }

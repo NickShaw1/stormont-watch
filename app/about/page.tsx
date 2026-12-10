@@ -56,7 +56,9 @@ export default function AboutPage() {
               <p>
                 The &quot;No Show&quot; category is derived by comparing the full list of current MLAs
                 against those recorded as having voted in each division. Any MLA not recorded in the
-                voting data for a division is marked as a No Show.
+                voting data for a division is marked as a No Show. Under the Assembly&apos;s Standing
+                Orders, the Speaker cannot vote, nor can a Deputy Speaker while in the chair, so those
+                divisions are left out of their attendance.
               </p>
             </>
           ),

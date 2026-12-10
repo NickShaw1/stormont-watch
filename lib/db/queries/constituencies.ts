@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../client'
-import { CURRENT_MANDATE, mandateStartOf, mlaImg, notServingAsSpeaker } from './helpers'
+import { CURRENT_MANDATE, mandateStartOf, mlaImg, eligibleToVote } from './helpers'
 import { MIN_SITTING_QUESTIONS, questionExposure, type ConstituencyMla, type DateSpan, type ExpenseYearRow, type MonthlyAttendanceRow, type MonthlyQuestionRow } from '@/lib/constituencies'
 
 // Every member of the mandate, current and former, with figures limited to their own tenure.
@@ -48,7 +48,7 @@ export async function getConstituencyMlaRows(
       WHERE v.mandate = ${mandate}
         AND (mm.mandate_start IS NULL OR d.division_date >= mm.mandate_start::date)
         AND (mm.mandate_end IS NULL OR d.division_date::date <= mm.mandate_end::date)
-        AND ${notServingAsSpeaker(sql`v.person_id`, sql`d.division_date`)}
+        AND ${eligibleToVote(sql`v.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
       GROUP BY v.person_id
     ) vt ON vt.person_id = m.person_id
     LEFT JOIN (
@@ -160,7 +160,7 @@ export async function getMonthlyAttendanceRows(mandate: string, since: string): 
       AND d.division_date::date >= ${since}::date
       AND (mm.mandate_start IS NULL OR d.division_date >= mm.mandate_start::date)
       AND (mm.mandate_end IS NULL OR d.division_date::date <= mm.mandate_end::date)
-      AND ${notServingAsSpeaker(sql`v.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`v.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
     GROUP BY v.person_id, to_char(d.division_date::date, 'YYYY-MM')
   `)
   return (result.rows as unknown as { person_id: string; month: string; present: string; total: string }[]).map((r) => ({

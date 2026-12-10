@@ -125,7 +125,7 @@
 @media (forced-colors: active) {
   .heroSealShape polygon { forced-color-adjust: none; }
 }
-.heroEyebrow { display: inline-flex; align-items: center; gap: var(--s-3); padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #ffffff; }
+.heroEyebrow { display: inline-flex; align-items: center; gap: var(--s-3); padding: 8px 14px 8px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08); font-size: var(--fs-xs); font-weight: 700; line-height: 17px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffffff; }
 .heroDot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px rgba(224, 167, 42, 0.28); }
 .heroTitle { margin: var(--s-4) 0 0; font-size: clamp(36px, min(4.8vw, 6.4vh), 68px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.98; color: #ffffff; }
 .heroTitle span, .heroTitle em { display: block; }
@@ -363,7 +363,7 @@
   .heroStat .statLabel { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, 0.78); }
   .heroCredit { position: static; margin: 0 var(--s-5) var(--s-4); text-align: right; }
   .heroTitle { font-size: 46px; line-height: 1; margin-top: var(--s-5); }
-  .heroEyebrow { font-size: var(--fs-xs); padding: 6px 14px; }
+  .heroEyebrow { font-size: var(--fs-xs); padding: 6px 12px 6px 16px; }
   .heroSub { margin-top: var(--s-4); font-size: var(--fs-base); }
   .heroSubLong { display: none; }
   .heroSubShort { display: block; }

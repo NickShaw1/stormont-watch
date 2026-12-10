@@ -67,6 +67,7 @@ interface Props {
   avgAttendance: number
   attendanceFloor: number
   notice?: string
+  noticeTitle?: string
   allExpenses: ExpenseRow[]
   interests: Interest[]
   totalQuestions: number
@@ -559,7 +560,7 @@ function MonthChart({ questionStats, hansardRows, hansardSittingsByMonth, showQu
 
 export default function ActivityTabsClient(props: Props) {
   const {
-    votes, avgAttendance, attendanceFloor, notice, allExpenses: allExpensesRaw, interests, totalQuestions, writtenCount, oralCount, questionStats, hideQuestionsTab, isCurrent,
+    votes, avgAttendance, attendanceFloor, notice, noticeTitle, allExpenses: allExpensesRaw, interests, totalQuestions, writtenCount, oralCount, questionStats, hideQuestionsTab, isCurrent,
     questionRank, currentSalary, mandateEarnings, mandateExpensesRank, mandateExpensesTotalMembers, mandateMonthlyRank,
     hansardRows, hansardRank, hansardDebateRank, hansardSittingsByMonth,
   } = props
@@ -812,7 +813,7 @@ export default function ActivityTabsClient(props: Props) {
 
       {activeTab === 'voting' && votes.length > 0 && (
         <div id="panel-voting">
-          <VotingRecordClient votes={votes} notice={notice} avgAttendance={avgAttendance} attendanceFloor={attendanceFloor} />
+          <VotingRecordClient votes={votes} notice={notice} noticeTitle={noticeTitle} avgAttendance={avgAttendance} attendanceFloor={attendanceFloor} />
         </div>
       )}
 

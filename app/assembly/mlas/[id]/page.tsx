@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { getMemberById, getAllMembersIncludingFormer } from '@/lib/db/queries'
 import { CURRENT_MANDATE } from '@/lib/constants/mandates'
+import { stripPostnominals } from '@/lib/utils/formatNames'
 import MlaDetailPageBody from './MlaDetailPageBody'
 
 export async function generateStaticParams() {
@@ -16,12 +17,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
   const member = await getMemberById(id)
   if (!member) return { title: 'MLA not found' }
-  const description = `Voting record, expenses and registered interests for ${member.fullName}${member.party ? `, ${member.party}` : ''}${member.constituency ? `, ${member.constituency}` : ''}.`
+  const description = `Voting record, expenses and registered interests for ${stripPostnominals(member.fullName)}${member.party ? `, ${member.party}` : ''}${member.constituency ? `, ${member.constituency}` : ''}.`
   return {
-    title: member.fullName,
+    title: stripPostnominals(member.fullName),
     description,
     openGraph: {
-      title: `${member.fullName} - Stormont Watch`,
+      title: `${stripPostnominals(member.fullName)} - Stormont Watch`,
       description,
       images: [{ url: 'https://www.stormontwatch.com/opengraph-image-v2.png', width: 1200, height: 630, alt: 'Stormont Watch: NI Assembly Transparency' }],
     },

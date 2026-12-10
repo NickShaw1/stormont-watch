@@ -12,6 +12,7 @@ import { syncBillTablers } from './sync-bill-tablers'
 import { syncBillDecisions } from './sync-bill-decisions'
 import { syncBillHansard } from './sync-bill-hansard'
 import { syncDivisionPetitions } from './sync-division-petitions'
+import { syncDivisionChairs } from './sync-division-chairs'
 import { syncPlenaryDiary } from './sync-plenary-diary'
 import { syncContactDetails } from './sync-contact-details'
 import { syncQuestionStats } from './sync-question-stats'
@@ -23,7 +24,7 @@ import * as schema from '../lib/db/schema'
 import { apiRoleToSalaryRole } from '../lib/salaries'
 import { updateMemberTermRoles, syncMemberRoleHistory, type MemberRoleRow } from '../lib/db/memberWrites'
 import {
-  BASE,
+  MAX_CONSECUTIVE_FAILURES,
   type Db,
   apiFetch,
   str,
@@ -322,18 +323,23 @@ async function syncCurrentMemberRoles(db: Db) {
   let updated = 0
   let skipped = 0
   let processed = 0
+  let consecutiveFailures = 0
 
   for (const { personId } of membersToSync) {
-    try {
-      const res = await fetch(
-        `${BASE}/members.asmx/GetMemberRolesByPersonId_JSON?PersonId=${personId}`
-      )
-      if (!res.ok) {
-        console.warn(`[syncCurrentMemberRoles] API error ${res.status} for member ${personId} — skipping`)
-        skipped++
-        continue
+    const data = await apiFetch<any>(`/members.asmx/GetMemberRolesByPersonId_JSON?PersonId=${personId}`)
+    if (data === null) {
+      console.warn(`[syncCurrentMemberRoles] API request failed for member ${personId} — skipping`)
+      skipped++
+      consecutiveFailures++
+      if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        throw new Error(`[syncCurrentMemberRoles] Stopped after ${consecutiveFailures} failures in a row, the API looks unavailable`)
       }
-      const data = await res.json()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      continue
+    }
+    consecutiveFailures = 0
+
+    try {
       const roles: any[] = data?.AllMembersRoles?.Role ?? []
 
       if (roles.length === 0) {
@@ -549,6 +555,7 @@ async function main() {
     await runSync('syncNewDivisions:range', () => syncNewDivisions(db, knownMemberIds, currentMemberIds, fromFlag, toFlag))
   }
   await runSync('syncDivisionPetitions', () => syncDivisionPetitions(db))
+  await runSync('syncDivisionChairs', () => syncDivisionChairs(db))
   await runSync('syncBills', () => syncBills(db, false, isBackfill2022 ? '2022-05-01' : undefined))
   await runSync('syncBillCommitteeItems', () => syncBillCommitteeItems(db))
   await runSync('syncBillTablers', () => syncBillTablers(db))

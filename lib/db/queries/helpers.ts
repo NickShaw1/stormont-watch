@@ -29,39 +29,32 @@ export function mandateStartOf(mandate: string): string {
   return mandateById(mandate)?.start ?? CURRENT_MANDATE_START
 }
 
-// Reads member_role_history, not the wipeable assembly_role_start/end columns.
-export function notServingAsSpeaker(personIdSql: ReturnType<typeof sql>, divisionDateSql: ReturnType<typeof sql>) {
-  return sql`NOT EXISTS (
+// Excludes the Speaker and whoever is in the chair (Standing Order 26(2)).
+export function eligibleToVote(personIdSql: ReturnType<typeof sql>, divisionDateSql: ReturnType<typeof sql>, chairPersonIdSql: ReturnType<typeof sql>) {
+  return sql`(${chairPersonIdSql} IS DISTINCT FROM ${personIdSql} AND NOT EXISTS (
     SELECT 1 FROM member_role_history mrh
     WHERE mrh.person_id = ${personIdSql}
     AND mrh.role = 'Speaker'
     AND ${divisionDateSql}::date >= mrh.start_date
     AND (mrh.end_date IS NULL OR ${divisionDateSql}::date < mrh.end_date)
-  )`
+  ))`
 }
 
-// Same as notServingAsSpeaker but excludes all presiding officers (Speaker, Deputy Speaker,
-// Principal Deputy Speaker), for leaderboards that deliberately rank only backbench MLAs.
-// Reads member_role_history, not the wipeable assembly_role_start/end columns.
-export function notServingAsPresidingOfficer(personIdSql: ReturnType<typeof sql>, divisionDateSql: ReturnType<typeof sql>) {
-  return sql`NOT EXISTS (
-    SELECT 1 FROM member_role_history mrh
-    WHERE mrh.person_id = ${personIdSql}
-    AND mrh.role IN ('Speaker', 'Deputy Speaker', 'Principal Deputy Speaker')
-    AND ${divisionDateSql}::date >= mrh.start_date
-    AND (mrh.end_date IS NULL OR ${divisionDateSql}::date < mrh.end_date)
-  )`
+// The party a member belonged to on a date, else their current one.
+export function partyOn(personIdSql: ReturnType<typeof sql>, dateSql: ReturnType<typeof sql>, currentPartySql: ReturnType<typeof sql>) {
+  return sql`COALESCE((
+    SELECT fp.party FROM member_former_parties fp
+    WHERE fp.person_id = ${personIdSql}
+    AND ${dateSql}::date BETWEEN fp.start_date AND fp.end_date
+    LIMIT 1
+  ), ${currentPartySql})`
 }
 
-// A member currently (open-ended role_history row) holding a presiding-officer role — used to
-// drop them from a leaderboard entirely, not just exclude their in-role divisions from the
-// count. A FORMER presiding officer (role has since ended) is not matched, so they reappear
-// on the leaderboard once they return to being a regular MLA.
-export function isCurrentPresidingOfficer(personIdSql: ReturnType<typeof sql>) {
+export function isCurrentSpeaker(personIdSql: ReturnType<typeof sql>) {
   return sql`EXISTS (
     SELECT 1 FROM member_role_history mrh
     WHERE mrh.person_id = ${personIdSql}
-    AND mrh.role IN ('Speaker', 'Deputy Speaker', 'Principal Deputy Speaker')
+    AND mrh.role = 'Speaker'
     AND mrh.end_date IS NULL
   )`
 }

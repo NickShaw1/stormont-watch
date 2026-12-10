@@ -179,7 +179,11 @@
 .mapFootItem[data-active] { visibility: visible; }
 .mapFoot span { display: block; margin-bottom: 2px; font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.01em; color: var(--sw-text-primary); }
 .mapTitle { min-width: 0; margin: 0; font-size: var(--fs-2xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; color: var(--sw-text-primary); }
-.mapSub { margin: 0; min-height: calc(1.5em * 2); font-size: var(--fs-md); line-height: 1.5; color: var(--sw-text-secondary); }
+.mapSub { display: grid; margin: 0; min-height: calc(1.5em * 2); font-size: var(--fs-md); line-height: 1.5; color: var(--sw-text-secondary); }
+.mapSubItem { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+.mapSubItem[data-active] { visibility: visible; }
+.keyItem { min-width: 0; width: 100%; }
+.keyItem:not([data-active]) { display: none; }
 .keyPills { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
 .keyPill {
   display: inline-flex;
@@ -510,29 +514,35 @@
 
 .personPair { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .personPair > .personCard { flex: 1 1 auto; }
-.personCard { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-3); row-gap: var(--s-3); min-width: 0; padding: var(--s-3) var(--s-4) var(--s-4) var(--s-3); border-radius: 16px; background: var(--tile-bg); color: inherit; text-decoration: none; transition: background var(--sw-transition); }
+.personCard { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; grid-template-areas: 'head head head' 'photo name name' 'photo meta fig'; align-items: center; align-content: center; column-gap: var(--s-3); row-gap: var(--s-1); min-width: 0; padding: var(--s-3) var(--s-4) var(--s-4) var(--s-3); border-radius: 16px; background: var(--tile-bg); color: inherit; text-decoration: none; transition: background var(--sw-transition); }
 .personCard:hover { background: color-mix(in srgb, var(--sw-accent) 18%, var(--tile-bg)); color: inherit; text-decoration: none; }
 .personCard:hover .personName { color: var(--sw-accent-strong); }
 .personCard:focus-visible { outline: 2px solid var(--sw-focus); outline-offset: 2px; }
-.personHead { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-width: 0; }
+.personHead { grid-area: head; margin-bottom: var(--s-2); display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-width: 0; }
 .personTag { display: inline-flex; align-items: center; gap: var(--s-1); height: 28px; padding: 0 12px 0 10px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--tone) 14%, var(--tile-bg)); color: var(--tone-ink); }
+.personContext { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sw-text-secondary); }
+.personContextBelow { display: none !important; }
 .personArrow { flex: none; color: var(--sw-text-primary); pointer-events: none; }
 .personCard[data-con] { grid-template-columns: 56px minmax(0, 1fr) auto; }
-.conMap { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--sw-accent) 7%, var(--tile-bg)); }
+.conIcon { grid-area: photo; }
+.conMap { grid-area: photo; display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--sw-accent) 7%, var(--tile-bg)); }
 .conMap svg { width: 46px; height: 38px; overflow: visible; }
-.conName { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; color: var(--sw-text-primary); }
+.conName { grid-area: name; align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; color: var(--sw-text-primary); }
 .personCard:hover .conName { color: var(--sw-accent-strong); }
-.personPhoto { flex: none; display: block; width: 64px; height: 64px; overflow: hidden; border-radius: var(--r-sm); background: var(--sw-surface-subtle); }
+.personPhoto { grid-area: photo; display: block; width: 64px; height: 64px; overflow: hidden; border-radius: var(--r-sm); background: var(--sw-surface-subtle); }
 .personPhoto > span:first-child { display: block; width: 100% !important; height: 100% !important; min-width: 0 !important; border: 0 !important; border-radius: 0 !important; outline: none !important; }
 .personPhoto img { width: 100% !important; height: 100% !important; object-fit: cover !important; object-position: top center !important; }
-.personText { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--s-2); min-width: 0; }
-.personName { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; font-size: var(--fs-lg); font-weight: 600; line-height: 1.2; color: var(--sw-text-primary); }
-.personFigure { text-align: right; font-size: var(--fs-num-sm); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--sw-text-primary); }
-.personFigure small { display: block; margin-top: 2px; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0; line-height: 1.25; white-space: nowrap; color: var(--sw-text-secondary); }
+.personName { grid-area: name; align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-lg); font-weight: 600; line-height: 1.2; color: var(--sw-text-primary); }
+.personMeta { grid-area: meta; display: flex; min-width: 0; font-size: var(--fs-sm); line-height: 1.3; color: var(--sw-text-secondary); }
+.personFigure { grid-area: fig; white-space: nowrap; text-align: right; font-size: var(--fs-num-sm); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--sw-text-primary); }
+.personFigure small { margin-left: var(--s-1); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0; line-height: 1.25; white-space: nowrap; color: var(--sw-text-secondary); }
 @media (max-width: 1100px) {
-  .personCard { grid-template-columns: 64px minmax(0, 1fr); }
-  .personFigure { grid-column: 1 / -1; max-width: none; text-align: left; }
-  .personFigure small { display: inline; margin: 0 0 0 var(--s-2); }
+  .personCard, .personCard[data-con] { grid-template-columns: 56px minmax(0, 1fr); grid-template-areas: 'head head' 'photo name' 'photo meta' 'fig fig'; align-content: start; }
+  .personPhoto { width: 56px; height: 56px; }
+  .personFigure { margin-top: var(--s-2); font-size: var(--fs-xl); text-align: left; }
+  .personFigure small { margin-left: var(--s-2); }
+  .personContext { display: none; }
+  .personContextBelow { display: inline !important; }
 }
 
 
@@ -570,7 +580,18 @@
 .cMlaName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-size: var(--fs-base); font-weight: 600; line-height: 1.2; }
 
 @media (min-width: 1101px) {
-  .panel { min-height: 768px; }
+  .panel { min-height: 800px; }
+  .mapCol { align-self: start; min-height: 800px; }
+  .mapHeadRow { flex-wrap: nowrap; height: 44px; }
+  .mapTitle { white-space: nowrap; }
+  .mapControls, .mapMenu { min-width: 0; }
+  .mapMenu { flex: 0 1 auto; }
+  .mapTrigger { max-width: 100%; }
+  .mapFoot { min-height: calc(1.5em * 3 + 26px); }
+  .mapFootItem { align-self: start; }
+  .keyRow { display: grid; }
+  .keyItem, .keyItem:not([data-active]) { display: block; grid-area: 1 / 1; visibility: hidden; }
+  .keyItem[data-active] { visibility: visible; }
 }
 
 
@@ -625,10 +646,7 @@
 @media (max-width: 640px) {
   .phoneControls > * { margin-bottom: 0; }
   .panelFigure small { display: block; margin: var(--s-1) 0 0; }
-  .personCard, .personCard[data-con] { grid-template-columns: 56px minmax(0, 1fr); align-content: start; column-gap: var(--s-3); row-gap: var(--s-3); padding: var(--s-4); }
-  .personPhoto { width: 56px; height: 56px; }
-  .personFigure { grid-column: 1 / -1; max-width: none; font-size: var(--fs-xl); text-align: left; }
-  .personFigure small { display: inline; margin: 0 0 0 var(--s-2); white-space: normal; }
+  .personCard, .personCard[data-con] { padding: var(--s-4); }
   .mlaRow { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-rows: auto auto; height: auto; min-height: 64px; padding: var(--s-2) var(--s-3); column-gap: var(--s-3); row-gap: 2px; }
   .mlaPhoto { grid-row: 1 / 3; width: 44px; height: 44px; }
   .mlaValue { grid-row: 1 / 3; align-self: center; }
@@ -657,17 +675,7 @@
 
 @media (min-width: 641px) and (max-width: 1100px) {
   .statGrid, .statGridPeople { flex: none; grid-auto-rows: auto; align-content: start; }
-  .personCard, .personCard[data-con] { grid-template-columns: 56px minmax(0, 1fr); align-content: start; row-gap: var(--s-2); padding: var(--s-3) var(--s-4); }
-  .personPhoto { width: 56px; height: 56px; }
-}
-
-@media (min-width: 901px) and (max-width: 1100px) {
-  .personCard, .personCard[data-con] { grid-template-columns: 56px minmax(0, 1fr) fit-content(124px); grid-template-areas: 'head head head' 'photo text fig'; column-gap: var(--s-3); }
-  .personHead { grid-area: head; }
-  .personPhoto, .conMap { grid-area: photo; }
-  .personText { grid-area: text; }
-  .personFigure { grid-area: fig; grid-column: auto; font-size: var(--fs-xl); text-align: right; }
-  .personFigure small { display: block; margin: 2px 0 0; white-space: normal; }
+  .personCard, .personCard[data-con] { padding: var(--s-3) var(--s-4); }
 }
 
 @media (min-width: 641px) and (max-width: 1100px) {
@@ -684,7 +692,7 @@
 
 @media (min-width: 744px) and (max-width: 800px) {
   .mapCol { min-height: 380px; }
-  .mapCol > .heroMap { align-self: center; margin-top: 0; }
+  .mapCol > .heroMap { align-self: start; margin-top: 0; }
 }
 
 @media (min-width: 744px) and (max-width: 800px) {

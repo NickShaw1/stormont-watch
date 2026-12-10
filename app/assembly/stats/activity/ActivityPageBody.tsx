@@ -183,7 +183,7 @@ export default async function ActivityPageBody({
           </div>
         </div>
         <div className={styles.stack}>
-          <ul className={`${styles.headline} ${styles.headline4}`} aria-label="Chamber figures">
+          <ul className={`${styles.headline} ${styles.headline4} ${styles.headlineRows}`} aria-label="Chamber figures">
             {stat(styles.tnBlue, CalendarDays, 'Sittings', num(hansardSiteStats.totalSittings), `since ${mandate.startLabel}`)}
             {stat(styles.tnGreen, CalendarClock, 'This month', num(hansardThisMonth), Number(hansardThisMonth) === 1 ? 'sitting' : 'sittings')}
             {stat(styles.tnAmber, Trophy, 'Most active MLA', topSitter ? <span className={styles.hFigureText}>{formatMemberName(topSitter.fullName)}</span> : '-', topSitter ? `${num(topSitter.sittings)} sittings` : '')}
@@ -229,7 +229,7 @@ export default async function ActivityPageBody({
               <PartyAttendanceTrends data={partyAttendanceTrends} />
               <div className={styles.note}>
                 <Info size={18} strokeWidth={2} aria-hidden="true" />
-                <p>Only months with recorded divisions are included. Excludes the Speaker and divisions before each MLA&apos;s mandate start date.</p>
+                <p>Only months with recorded divisions are included. Excludes the Speaker, Deputy Speakers while in the chair, and divisions before each MLA&apos;s mandate start date.</p>
               </div>
             </section>
           )}
@@ -283,7 +283,7 @@ export default async function ActivityPageBody({
             <h1 className={styles.h1} id="activity-title">Parliamentary activity</h1>
             <p className={styles.headSub}>Questions to ministers, chamber participation and sitting patterns across the {mandate.label} mandate.</p>
           </header>
-          <ul className={`${styles.headline} ${styles.headline4}`} aria-label="Headline figures">
+          <ul className={`${styles.headline} ${styles.headline4} ${styles.headlineRows}`} aria-label="Headline figures">
             {stat(styles.tnBlue, CalendarCheck, 'Sitting days', num(sittingDays), `since ${mandate.startLabel}`)}
             {stat(styles.tnPink, MessageCircleQuestion, 'Questions asked', num(totalQuestions), 'written and oral, by current MLAs including ministers and the Speaker')}
             {stat(styles.tnAmber, Flame, 'Busiest month', busiest?.total_divisions ?? 0, `divisions, ${busiestLabel}`)}

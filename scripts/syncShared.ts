@@ -8,7 +8,7 @@
 import { drizzle } from 'drizzle-orm/neon-http'
 import { and, eq, notInArray, sql } from 'drizzle-orm'
 import * as schema from '../lib/db/schema'
-import { upsertMemberSnapshot } from '../lib/db/memberWrites'
+import { recordFormerParty, upsertMemberSnapshot } from '../lib/db/memberWrites'
 import { mandateIdForDate, dateToMandate, mandateForToday } from '../lib/constants/mandates'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -104,10 +104,12 @@ export async function syncMembers(db: Db): Promise<{ knownMemberIds: Set<string>
   // on a cron run before the isCurrent-flip PR deploys; past-mandate members are NOT
   // treated as existing and re-imported; the members view spans every mandate.
   const existingMembers = await db
-    .select({ personId: schema.members.personId })
+    .select({ personId: schema.members.personId, party: schema.members.party })
     .from(schema.members)
     .where(eq(schema.members.mandate, mandateForToday().id))
   const existingIds = new Set(existingMembers.map(m => m.personId))
+  const storedParty = new Map(existingMembers.map(m => [m.personId, m.party]))
+  const knownParties = new Set(['Independent', ...existingMembers.map(m => m.party)])
 
   const seen = new Set<string>()
   const raw = [...currentRaw, ...allRaw].filter((m: any) => {
@@ -146,6 +148,16 @@ export async function syncMembers(db: Db): Promise<{ knownMemberIds: Set<string>
     const constituency = str(m?.ConstituencyName) || null
     const imgUrl = str(m?.MemberImgUrl) || null
     const isCurrent = currentIds.has(personId)
+    const previousParty = storedParty.get(personId)
+    if (previousParty && party && previousParty !== party) {
+      // An unknown party name is more likely a rename than a move.
+      if (knownParties.has(party)) {
+        await recordFormerParty(db, personId, previousParty)
+        console.log(`[syncMembers] Member ${personId} moved from ${previousParty} to ${party}`)
+      } else {
+        console.warn(`[syncMembers] Member ${personId} has unrecognised party "${party}" (was ${previousParty}) - not recorded as a move`)
+      }
+    }
     await upsertMemberSnapshot(db, {
       personId,
       fullName,

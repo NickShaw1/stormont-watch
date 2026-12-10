@@ -4,8 +4,7 @@ import { drizzle } from 'drizzle-orm/neon-http'
 import * as schema from '../lib/db/schema'
 import { eq, sql } from 'drizzle-orm'
 import { mandateIdForDate } from '../lib/constants/mandates'
-
-const BASE = 'http://data.niassembly.gov.uk'
+import { apiFetch, MAX_CONSECUTIVE_FAILURES } from './syncShared'
 
 type Db = ReturnType<typeof drizzle<typeof schema>>
 
@@ -43,6 +42,7 @@ export async function syncQuestionStats(db: Db) {
   let processed = 0
   let skippedApiError = 0
   let skippedError = 0
+  let consecutiveFailures = 0
 
   const cutoffPreview = (() => {
     const d = new Date()
@@ -54,14 +54,19 @@ export async function syncQuestionStats(db: Db) {
 
   for (const { personId } of members) {
     const isBackfill = backfillIds.has(personId)
-    try {
-      const res = await fetch(`${BASE}/questions.asmx/GetQuestionsByMember_JSON?PersonId=${personId}`)
-      if (!res.ok) {
-        console.warn(`[syncQuestionStats] API error ${res.status} for member ${personId}`)
-        skippedApiError++
-        continue
+    const data = await apiFetch<any>(`/questions.asmx/GetQuestionsByMember_JSON?PersonId=${personId}`)
+    if (data === null) {
+      console.warn(`[syncQuestionStats] API request failed for member ${personId} — skipping`)
+      skippedApiError++
+      consecutiveFailures++
+      if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        throw new Error(`[syncQuestionStats] Stopped after ${consecutiveFailures} failures in a row, the API looks unavailable`)
       }
-      const data = await res.json()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      continue
+    }
+    consecutiveFailures = 0
+    try {
       const raw = data?.QuestionsList?.Question ?? []
       const questions = Array.isArray(raw) ? raw : [raw]
 

@@ -57,7 +57,7 @@ export const METRIC_META: Record<MetricKey, MetricMeta> = {
     highIsBad: false,
     format: (v) => v.toFixed(1),
     unit: () => 'out of 100',
-    blurb: 'Just for fun. Each of four measures gets a score from 0 to 100 across the constituencies.\nThe best constituency on a measure scores 100, the worst scores 0 and the rest fall in proportion between them. Higher attendance and more questions score well; lower total expenses and lower expenses per seat score well.\nThe four scores count 25% each and are averaged. A 0 means the lowest of the constituencies on that measure, not zero attendance or zero questions.\nTotal expenses and expenses per seat tend to move together, so cost counts for about half.',
+    blurb: 'Just for fun. The score combines four measures: attendance, questions, total expenses and expenses per seat.\nOn each measure, the best constituency gets 100 points and the worst gets 0. The others get points according to how close their figure is to the best, so one exactly halfway between gets 50. Best means the highest attendance, the most questions and the lowest expenses.\nThe points are added up and divided by four. A constituency with 80 for attendance, 60 for questions, 30 for total expenses and 30 for expenses per seat has 200 points, so its overall score is 50.\nTwo of the four measures are about expenses, so they make up half the score.',
   },
   former: {
     label: 'MLAs left',

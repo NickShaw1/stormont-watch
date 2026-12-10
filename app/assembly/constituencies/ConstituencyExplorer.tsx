@@ -111,6 +111,7 @@ interface Insight {
   basis: string
   value: string
   unit?: string
+  context?: string
   mla?: ExplorerMla
   card?: ExplorerCard
   tone?: string
@@ -470,10 +471,10 @@ export default function ConstituencyExplorer({
     return mla.expenses !== null && mla.expenseMonths >= 12 ? mla.expenses / mla.expenseMonths : null
   }
 
-  const mlaFigure = (m: PeopleMetric, mla: ExplorerMla, v: number): { value: string; unit?: string } => {
-    if (m === 'attendance') return { value: `${v.toFixed(1)}%`, unit: `${count(mla.present)} of ${count(mla.possible)} divisions` }
+  const mlaFigure = (m: PeopleMetric, mla: ExplorerMla, v: number): { value: string; unit?: string; context?: string } => {
+    if (m === 'attendance') return { value: `${v.toFixed(1)}%`, context: `${count(mla.present)} of ${count(mla.possible)} divisions` }
     if (m === 'questions') return { value: v.toFixed(1), unit: 'a month' }
-    return { value: gbp(Math.round(v)), unit: `a month, over ${mla.expenseMonths.toFixed(1)} months` }
+    return { value: gbp(Math.round(v)), unit: 'a month', context: `over ${mla.expenseMonths.toFixed(1)} months` }
   }
 
   const mlaLabels = {
@@ -643,18 +644,18 @@ export default function ConstituencyExplorer({
             <Icon size={14} strokeWidth={2} aria-hidden="true" />
             {r.label}
           </span>
+          {r.context && <span className={styles.personContext}>{r.context}</span>}
           <ArrowRight className={styles.personArrow} size={18} strokeWidth={2} aria-hidden="true" />
         </span>
         <span className={styles.personPhoto}>
           <MlaPhoto name={mla.name} imgUrl={mla.imgUrl ?? ''} size={144} decorative square personId={mla.personId} />
         </span>
-        <span className={styles.personText}>
-          <span className={styles.personName} title={r.basis}>{r.basis}</span>
-          {partyTag(mla)}
-        </span>
+        <span className={styles.personName} title={r.basis}>{r.basis}</span>
+        <span className={styles.personMeta}>{partyTag(mla)}</span>
         <span className={styles.personFigure}>
           {r.value}
           {r.unit && <small>{r.unit}</small>}
+          {r.context && <small className={styles.personContextBelow}>{r.context}</small>}
         </span>
       </Link>
     )
@@ -679,15 +680,11 @@ export default function ConstituencyExplorer({
             </svg>
           </span>
         ) : (
-          <span className={`${statsStyles.iconTile} ${statsStyles.tnBlue}`}><MapPin size={22} strokeWidth={2} aria-hidden="true" /></span>
+          <span className={`${statsStyles.iconTile} ${statsStyles.tnBlue} ${styles.conIcon}`}><MapPin size={22} strokeWidth={2} aria-hidden="true" /></span>
         )}
-        <span className={styles.personText}>
-          <span className={styles.conName} title={card.name}>{named(card)}</span>
-        </span>
-        <span className={styles.personFigure}>
-          {r.value}
-          {r.unit && <small>{r.unit}</small>}
-        </span>
+        <span className={styles.conName} title={card.name}>{named(card)}</span>
+        <span className={styles.personMeta}>{metric === 'questions' ? 'Per MLA a month' : (r.unit ?? 'Current and former MLAs')}</span>
+        <span className={styles.personFigure}>{r.value}</span>
       </Link>
     )
   }
@@ -1055,11 +1052,16 @@ export default function ConstituencyExplorer({
                         </div>
                       </div>
                     </div>
-                    <p className={styles.mapSub}>{metric === 'party' && partyHeadText ? partyHeadText : note[metric]}</p>
+                    <div className={styles.mapSub}>
+                      {METRICS.map(({ key }) => (
+                        <p key={key} className={styles.mapSubItem} data-active={key === metric && !(key === 'party' && partyHeadText) ? '' : undefined}>{note[key]}</p>
+                      ))}
+                      {partyHeadText && <p className={styles.mapSubItem} data-active={metric === 'party' ? '' : undefined}>{partyHeadText}</p>}
+                    </div>
                   </div>
 
                   <div className={styles.keyRow}>
-                    {metric === 'party' ? (
+                    <div className={styles.keyItem} data-active={metric === 'party' ? '' : undefined}>
                       <ul className={`${styles.keyPills}${shown ? ` ${styles.keyPhoneOnly}` : ''}`} aria-label="Map key">
                         {leadingParties.map(([party, n]) => (
                           <li key={party} className={styles.keyPill}>
@@ -1077,7 +1079,8 @@ export default function ConstituencyExplorer({
                           </li>
                         )}
                       </ul>
-                    ) : metric === 'attendance' ? (
+                    </div>
+                    <div className={styles.keyItem} data-active={metric === 'attendance' ? '' : undefined}>
                       <ul className={styles.keyPills} data-kind="bands" aria-label="Map key">
                         {BAND_ORDER.map((g) => (
                           <li key={g} className={styles.keyPill}>
@@ -1087,15 +1090,16 @@ export default function ConstituencyExplorer({
                           </li>
                         ))}
                       </ul>
-                    ) : (
-                      range && (
+                    </div>
+                    <div className={styles.keyItem} data-active={metric !== 'party' && metric !== 'attendance' ? '' : undefined}>
+                      {range && (
                         <div className={styles.scale} aria-label="Map key">
                           <span>{SCALE_WORDS[metric]?.[0]}</span>
                           <span className={styles.scaleBar} aria-hidden="true" style={{ background: `linear-gradient(to right, var(--scale-low), var(--scale-high))` }} />
                           <span>{SCALE_WORDS[metric]?.[1]}</span>
                         </div>
-                      )
-                    )}
+                      )}
+                    </div>
                   </div>
 
                   <div className={styles.heroMap}>

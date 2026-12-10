@@ -244,7 +244,7 @@ export default async function HomePageBody({ mandate, basePath }: { mandate: Man
           <span className={s.mono}>{m.attended}/{m.total}</span>
         </span>
       </span>
-      <span className={s.note}>* Excludes the Speaker.</span>
+      <span className={s.note}>* Excludes the Speaker, and Deputy Speakers while in the chair.</span>
       <ArrowRight className={s.linkArrow} size={22} strokeWidth={2} aria-hidden="true" />
     </Link>
   )

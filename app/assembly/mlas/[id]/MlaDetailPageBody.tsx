@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { CalendarDays, CalendarX, Vote, Gauge, MessageCircleQuestion, Users, Mail, MapPin, Gavel, TrendingUp, TrendingDown, Inbox } from 'lucide-react'
 import { getMemberById, getMemberVotingHistory, getMemberStructureRole, getAllMemberExpenses, getMandateExpensesRank, getMandateExpenseServiceRows,getRegisteredInterestsByMember, getQuestionStatsByMember, getQuestionRankForMember, getMemberRoleHistory, getHansardStatsByMember, getHansardRankForMember, getHansardSittingsByMonth, getHansardDebateRankForMember, getAverageAttendance, getMembersGroupedByParty } from '@/lib/db/queries'
 import { formatDate, formatMemberName, formatRoleTitle, abbreviateParty, formatConstituency } from '@/lib/format'
+import { stripPostnominals } from '@/lib/utils/formatNames'
 import { attendanceFloor, gradeAttendance } from '@/lib/attendance'
 import type { Mandate } from '@/lib/constants/mandates'
 import { financialYearEnd, monthsInOffice } from '@/lib/constituencies'
@@ -124,11 +125,14 @@ export default async function MlaDetailPageBody({
   const isSpeaker = member.assemblyRole === 'Speaker' && !roleEnd
   const isDeputySpeaker = !roleEnd && (member.assemblyRole === 'Deputy Speaker' || member.assemblyRole === 'Principal Deputy Speaker')
 
-  // Votes cast during Speaker tenure are excluded; deputies keep their full record.
+  // Divisions held while Speaker or in the chair are excluded.
   const everSpeaker = member.assemblyRole === 'Speaker'
+  const chaired = history.filter((v) => v.chairPersonId === member.personId && new Date(v.divisionDate) >= mandateStart)
+  const chairedCount = chaired.length
   const relevantVotes = history.filter((v) => {
     const divDate = new Date(v.divisionDate)
     if (divDate < mandateStart) return false
+    if (v.chairPersonId === member.personId) return false
     if (everSpeaker && roleStart && divDate >= roleStart && (!roleEnd || divDate < roleEnd)) return false
     return true
   })
@@ -173,7 +177,7 @@ export default async function MlaDetailPageBody({
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Person',
-    name: member.fullName,
+    name: stripPostnominals(member.fullName),
     url: `${siteUrl}${basePath}/assembly/mlas/${id}`,
     jobTitle: 'Member of the Legislative Assembly',
     affiliation: member.party ? {
@@ -204,9 +208,32 @@ export default async function MlaDetailPageBody({
       ? `Division attendance ${attendancePct}%`
       : 'No divisions held'
 
+  const chairedLabel = `${chairedCount.toLocaleString('en-GB')} ${chairedCount === 1 ? 'division' : 'divisions'}`
+
+  const presidesNow = isDeputySpeaker && mandate.isCurrent && member.isCurrent
+  const pastChairRole = chairedCount > 0 && !presidesNow && !isSpeaker
+    ? [...new Set(chaired.map((v) => v.chairRole).filter(Boolean))].join(' and ') || null
+    : null
+  const monthOf = (d: Date) => d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'Europe/London' })
+  const chairedFrom = pastChairRole ? monthOf(chaired[chaired.length - 1].divisionDate) : ''
+  const chairedTo = pastChairRole ? monthOf(chaired[0].divisionDate) : ''
+  const formerDeputyUntil = roleEnd && chairedCount === 0 && /Deputy Speaker$/.test(member.assemblyRole ?? '') ? monthOf(roleEnd) : null
+  const formerSpeakerUntil = everSpeaker && roleEnd ? monthOf(roleEnd) : null
+  const noticeTitle = pastChairRole ? `Former ${pastChairRole}` : formerSpeakerUntil ? 'Former Speaker' : formerDeputyUntil ? `Former ${member.assemblyRole}` : 'Presiding officer'
+
   const noticeVote = isSpeaker && relevantVotes.length > 0
     ? `As ${member.assemblyRole}, ${name} no longer participates in Assembly divisions. The voting record below reflects divisions held prior to taking up this role.`
-    : undefined
+    : presidesNow && chairedCount > 0
+      ? `As ${member.assemblyRole}, ${name} chairs some Assembly sittings. Under Standing Order 26(2), a Deputy Speaker cannot vote while in the chair, so the ${chairedLabel} held while they were chairing ${chairedCount === 1 ? 'is' : 'are'} not counted.`
+      : presidesNow
+        ? `${name} is ${member.assemblyRole}. They have not chaired any divisions, so their attendance is not affected.`
+      : pastChairRole
+        ? `${name} chaired ${chairedLabel} as ${pastChairRole} ${chairedFrom === chairedTo ? `in ${chairedFrom}` : `between ${chairedFrom} and ${chairedTo}`}. They did not vote while in the chair, so ${chairedCount === 1 ? 'it is' : 'these are'} not counted in their attendance.`
+        : formerSpeakerUntil
+          ? `${name} was Speaker until ${formerSpeakerUntil}. The Speaker does not vote, so divisions held in that time are not counted in their attendance.`
+          : formerDeputyUntil
+            ? `${name} was ${member.assemblyRole} until ${formerDeputyUntil}. They did not chair any divisions, so their attendance is not affected.`
+            : undefined
 
 
   return (
@@ -304,7 +331,7 @@ export default async function MlaDetailPageBody({
                 {grade && !isSpeaker && (
                   <p className={styles.attFoot}>
                     Average across MLAs: {avgAttendancePct.toFixed(1)}%.
-                    {isDeputySpeaker && ' Reflects the full mandate, including periods presiding over sittings.'}
+                    {chairedCount > 0 && ` Excludes ${chairedLabel} held while ${pastChairRole ?? 'in the chair'}.`}
                   </p>
                 )}
               </div>
@@ -386,6 +413,7 @@ export default async function MlaDetailPageBody({
                 avgAttendance={avgAttendancePct}
                 attendanceFloor={floor}
                 notice={noticeVote}
+                noticeTitle={noticeTitle}
                 allExpenses={allExpenses}
                 interests={serialisedInterests}
                 totalQuestions={totalQuestions}

@@ -1,16 +1,13 @@
 'use client'
 
 import { useEffect } from 'react'
-import Link from 'next/link'
 import { AlertTriangle, RotateCw, Home } from 'lucide-react'
 import ErrorPageShell, { errorButtonClass } from './components/ErrorPageShell'
 
 export default function Error({
   error,
-  reset,
 }: {
   error: Error & { digest?: string }
-  reset: () => void
 }) {
   useEffect(() => {
     if (
@@ -30,14 +27,15 @@ export default function Error({
       isError
       actions={
         <>
-          <button type="button" onClick={reset} className={errorButtonClass.primary}>
+          <button type="button" onClick={() => window.location.reload()} className={errorButtonClass.primary}>
             <RotateCw size={18} strokeWidth={2} aria-hidden="true" />
             Try again
           </button>
-          <Link href="/" className={errorButtonClass.ghost}>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load escapes a broken router state */}
+          <a href="/" className={errorButtonClass.ghost}>
             <Home size={18} strokeWidth={2} aria-hidden="true" />
             Go to homepage
-          </Link>
+          </a>
         </>
       }
     />

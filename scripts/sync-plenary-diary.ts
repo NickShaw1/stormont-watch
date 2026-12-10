@@ -104,6 +104,12 @@ export async function syncPlenaryDiary(db: Db): Promise<void> {
     const startTime = startTimeRaw ? new Date(startTimeRaw) : null
     const endTime = endTimeRaw ? new Date(endTimeRaw) : null
 
+    if (!startTime || !endTime) {
+      console.warn(`[syncPlenaryDiary] Skipping event ${eventId} with missing start or end time`)
+      seenEventIds.push(eventId)
+      continue
+    }
+
     await db
       .insert(schema.plenaryDiary)
       .values({

@@ -554,7 +554,7 @@ export default function MlasListClient({
               </ul>
 
               <p className={styles.keyNote}>
-                {mode === 'former' ? '* Not shown for former MLAs.' : '* Excludes the Speaker.'}
+                {mode === 'former' ? '* Not shown for former MLAs.' : '* Excludes the Speaker, and Deputy Speakers while in the chair.'}
               </p>
             </div>
           </div>

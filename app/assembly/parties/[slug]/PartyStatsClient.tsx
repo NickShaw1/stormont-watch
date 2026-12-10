@@ -99,7 +99,7 @@ export default function PartyStatsClient({ stats, trendRanks, partyColor, mlaCou
           span={`${m.tThird} ${styles.kpi3}`}
           label="Current and former MLAs"
           value={<>{stats.attendancePct}<small>%</small></>}
-          sub={`Every vote cast by anyone who has been a party member in the ${mandate.label} mandate, excluding the Speaker.`}
+          sub={`Every vote cast by anyone who has been a party member in the ${mandate.label} mandate, excluding the Speaker, and Deputy Speakers while in the chair.`}
         />
         <Kpi
           icon={Vote}
@@ -115,7 +115,7 @@ export default function PartyStatsClient({ stats, trendRanks, partyColor, mlaCou
             <span className={`${m.iconTile} ${m.tnBlue}`}><Gauge size={22} strokeWidth={2} aria-hidden="true" /></span>
             <h3 className={m.tileTitle} id="att-range-heading">{singleMla ? 'MLA attendance' : 'Highest and lowest MLA attendance'}</h3>
           </div>
-          <p className={styles.sectionDesc}>Excludes presiding officers (the Speaker, Deputy Speaker and Principal Deputy Speaker) and the First and Deputy First Minister.</p>
+          <p className={styles.sectionDesc}>Excludes the Speaker, and the First and Deputy First Minister. Divisions a Deputy Speaker chaired are not counted.</p>
           <div className={singleMla ? undefined : styles.statPair}>
             <StatRow
               personId={stats.highestMla.personId}
@@ -149,7 +149,7 @@ export default function PartyStatsClient({ stats, trendRanks, partyColor, mlaCou
             <span className={`${m.iconTile} ${m.tnTeal}`}><Vote size={22} strokeWidth={2} aria-hidden="true" /></span>
             <h3 className={m.tileTitle} id="breakdown-heading">Voting breakdown</h3>
           </div>
-          <p className={styles.sectionDesc}>All votes cast by current and former MLAs, excluding the Speaker.</p>
+          <p className={styles.sectionDesc}>All votes cast by current and former MLAs, excluding the Speaker, and Deputy Speakers while in the chair.</p>
           <div className={m.split}>
             <div className={m.splitBar} role="img" aria-label={`Voting breakdown: ${segments.map((s) => `${s.label} ${s.value.toLocaleString()}`).join(', ')}`}>
               {segments.filter((s) => s.value > 0).map((s) => (
@@ -179,7 +179,7 @@ export default function PartyStatsClient({ stats, trendRanks, partyColor, mlaCou
             <span className={`${m.iconTile} ${m.tnBlue}`}><TrendingUp size={22} strokeWidth={2} aria-hidden="true" /></span>
             <h3 className={m.tileTitle} id="trend-heading">Attendance by month (all votes cast)</h3>
           </div>
-          <p className={styles.sectionDesc}>This chart is the party as a whole, month by month, not individual MLAs. Every month of the mandate is shown; a month with no divisions is a gap, not a zero. The dotted line is every MLA in the Assembly, measured the same way. Excludes the Speaker and divisions before each MLA&apos;s mandate start date.</p>
+          <p className={styles.sectionDesc}>This chart is the party as a whole, month by month, not individual MLAs. Every month of the mandate is shown; a month with no divisions is a gap, not a zero. The dotted line is every MLA in the Assembly, measured the same way. Excludes the Speaker, Deputy Speakers while in the chair, and divisions before each MLA&apos;s mandate start date.</p>
           {stats.trend.length > 0 && (
             <LineChart items={trendItems} colour={partyColor} ariaLabel="Party attendance by month, against the Assembly average" seriesLabel="This party" benchmarkLabel="Assembly average" />
           )}

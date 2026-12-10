@@ -1,7 +1,7 @@
 import { eq, desc, sql, and } from 'drizzle-orm'
 import { db } from '../client'
 import { divisions, votes, people, memberTerms } from '../schema'
-import { CURRENT_MANDATE, trendBounds, notServingAsSpeaker, effectiveStageDate } from './helpers'
+import { CURRENT_MANDATE, trendBounds, eligibleToVote, effectiveStageDate, partyOn } from './helpers'
 
 export async function getAmendmentMotionTexts(baseTitle: string, divisionDateStr: string) {
   const result = await db.execute(sql`
@@ -29,16 +29,16 @@ export async function getDivisionWithVotes(documentId: string, mandate: string =
 
   if (!division[0]) return null
 
-  // Party/designation are shown as at the division's own mandate, not the member's
-  // current mandate — so a returning MLA's historical votes keep their period party.
+  // Party is as on the division's date; designation as at its mandate.
   const divisionMandate = division[0].mandate
+  const divisionDate = sql`${division[0].divisionDate.toISOString()}::timestamptz`
   const divisionVotes = await db
     .select({
       vote: votes.vote,
       designation: votes.designation,
       personId: people.personId,
       fullName: people.fullName,
-      party: memberTerms.party,
+      party: sql<string | null>`${partyOn(sql`${votes.personId}`, divisionDate, sql`${memberTerms.party}`)}`,
       memberDesignation: memberTerms.designation,
       constituency: memberTerms.constituency,
       imgUrl: people.imgUrl,
@@ -48,14 +48,29 @@ export async function getDivisionWithVotes(documentId: string, mandate: string =
     .leftJoin(memberTerms, and(eq(memberTerms.personId, votes.personId), eq(memberTerms.mandate, divisionMandate)))
     .where(and(
       eq(votes.documentId, documentId),
-      // The Speaker doesn't vote by convention, so their routine NO_SHOW rows are hidden —
-      // but a real cast vote (e.g. voting on their own Speaker nomination) is never hidden,
-      // and Deputy/Principal Deputy Speaker are never excluded (they vote regularly).
-      sql`(${votes.vote} != 'NO_SHOW' OR ${notServingAsSpeaker(sql`${votes.personId}`, sql`${division[0].divisionDate.toISOString()}::timestamptz`)})`
+      // Members who could not vote are hidden, but a cast vote never is.
+      sql`(${votes.vote} != 'NO_SHOW' OR ${eligibleToVote(sql`${votes.personId}`, divisionDate, sql`${division[0].chairPersonId}::text`)})`
     ))
     .orderBy(votes.vote, people.fullName)
 
   return { division: division[0], votes: divisionVotes }
+}
+
+export async function getTablerParties(tabledBy: string | null, divisionDate: Date, mandate: string = CURRENT_MANDATE): Promise<{ party: string; count: number }[]> {
+  if (!tabledBy) return []
+  const key = (name: string) => name.trim().replace(/ of Ballinamallard$/, '')
+  const rows = await db
+    .select({ fullName: people.fullName, party: sql<string | null>`${partyOn(sql`${people.personId}`, sql`${divisionDate.toISOString()}::timestamptz`, sql`${memberTerms.party}`)}` })
+    .from(memberTerms)
+    .innerJoin(people, eq(people.personId, memberTerms.personId))
+    .where(eq(memberTerms.mandate, mandate))
+  const partyOf = new Map(rows.map((r) => [key(r.fullName), r.party]))
+  const counts = new Map<string, number>()
+  for (const name of tabledBy.split(',')) {
+    const party = partyOf.get(key(name))
+    if (party) counts.set(party, (counts.get(party) ?? 0) + 1)
+  }
+  return [...counts].map(([party, count]) => ({ party, count })).sort((a, b) => b.count - a.count)
 }
 
 export async function getAllDivisionsFromDb(mandate: string = CURRENT_MANDATE) {
@@ -172,9 +187,7 @@ export async function getAverageAttendance(mandate: string = CURRENT_MANDATE): P
       AND m.mandate = ${mandate}
       AND v.mandate = ${mandate}
       AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::date)
-      -- Only the Speaker is excluded (they don't vote by convention); Deputy/Principal Deputy
-      -- Speaker do vote regularly, so their full record counts, including while presiding.
-      AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+      AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
       GROUP BY m.person_id
     ) attendance
   `)
@@ -460,13 +473,13 @@ export type PartyVoteCounts = { party: string; AYE: number; NO: number; ABSTAINE
 
 export async function getDivisionPartyVotes(documentId: string, mandate: string = CURRENT_MANDATE): Promise<PartyVoteCounts[]> {
   const result = await db.execute(sql`
-    SELECT COALESCE(mt.party, 'Independent') AS party, v.vote, COUNT(*)::int AS n
+    SELECT COALESCE(${partyOn(sql`v.person_id`, sql`d.division_date`, sql`mt.party`)}, 'Independent') AS party, v.vote, COUNT(*)::int AS n
     FROM votes v
     JOIN divisions d ON d.document_id = v.document_id AND d.mandate = ${mandate}
     LEFT JOIN member_terms mt ON mt.person_id = v.person_id AND mt.mandate = ${mandate}
     WHERE v.document_id = ${documentId}
-      AND (v.vote <> 'NO_SHOW' OR ${notServingAsSpeaker(sql`v.person_id`, sql`d.division_date`)})
-    GROUP BY COALESCE(mt.party, 'Independent'), v.vote
+      AND (v.vote <> 'NO_SHOW' OR ${eligibleToVote(sql`v.person_id`, sql`d.division_date`, sql`d.chair_person_id`)})
+    GROUP BY 1, 2
   `)
   const byParty = new Map<string, PartyVoteCounts>()
   for (const row of result.rows as { party: string; vote: string; n: number }[]) {

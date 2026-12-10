@@ -1,8 +1,10 @@
-import { sql, eq, and, notInArray } from 'drizzle-orm'
+import { sql, eq, and, desc, notInArray } from 'drizzle-orm'
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http'
 import * as schema from './schema'
-import { people, memberTerms, memberRoleHistory } from './schema'
+import { people, memberTerms, memberRoleHistory, memberFormerParties } from './schema'
 import { mandateForToday } from '../constants/mandates'
+
+const dayOffset = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86400000).toISOString().slice(0, 10)
 
 type Db = NeonHttpDatabase<typeof schema>
 
@@ -15,6 +17,29 @@ export type MemberSnapshot = {
   isCurrent: boolean
   /** Only pass when a source actually provides it; omit to leave any existing email untouched. */
   email?: string | null
+}
+
+// Records the party a member has left, ending yesterday. Call before upsertMemberSnapshot.
+export async function recordFormerParty(db: Db, personId: string, party: string): Promise<void> {
+  const mandate = mandateForToday()
+  const [term] = await db
+    .select({ start: memberTerms.mandateStart })
+    .from(memberTerms)
+    .where(and(eq(memberTerms.personId, personId), eq(memberTerms.mandate, mandate.id)))
+  const [last] = await db
+    .select({ endDate: memberFormerParties.endDate })
+    .from(memberFormerParties)
+    .where(eq(memberFormerParties.personId, personId))
+    .orderBy(desc(memberFormerParties.endDate))
+    .limit(1)
+
+  const termStart = term?.start ?? mandate.start
+  const afterLast = last ? dayOffset(last.endDate, 1) : termStart
+  const startDate = afterLast > termStart ? afterLast : termStart
+  const endDate = dayOffset(new Date().toISOString().slice(0, 10), -1)
+  if (endDate < startDate) return
+
+  await db.insert(memberFormerParties).values({ personId, party, startDate, endDate }).onConflictDoNothing()
 }
 
 // Upserts identity into `people` and the per-mandate snapshot into `member_terms`.

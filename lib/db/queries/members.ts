@@ -3,7 +3,7 @@ import { db } from '../client'
 import { members, votes, divisions, ministers, committeeChairs, memberRoleHistory } from '../schema'
 import { stripHonorifics } from '@/lib/utils/formatNames'
 import { getSurname } from '@/lib/format'
-import { CURRENT_MANDATE, mandateStartOf, mlaImg, notServingAsSpeaker, notServingAsPresidingOfficer, isCurrentPresidingOfficer } from './helpers'
+import { CURRENT_MANDATE, mandateStartOf, mlaImg, eligibleToVote, isCurrentSpeaker } from './helpers'
 
 export async function getAllMlasByConstituency(mandate: string = CURRENT_MANDATE): Promise<Record<string, { personId: string; fullName: string; party: string; imgUrl: string | null }[]>> {
   const rows = await db
@@ -79,6 +79,8 @@ export async function getMemberVotingHistory(personId: string, mandate: string =
       title: divisions.title,
       tabledBy: divisions.tabledBy,
       divisionDate: divisions.divisionDate,
+      chairPersonId: divisions.chairPersonId,
+      chairRole: divisions.chairRole,
       outcome: divisions.outcome,
       documentId: divisions.documentId,
       divisionType: divisions.divisionType,
@@ -133,18 +135,17 @@ export async function getMembersGroupedByParty(mandate: string = CURRENT_MANDATE
       m.assembly_role,
       m.assembly_role_start,
       m.assembly_role_end,
-      -- Only the Speaker is excluded (they don't vote by convention, so their card shows
-      -- n/a); Deputy/Principal Deputy Speaker do vote regularly and get a real percentage.
+      -- Only the Speaker is excluded (their card shows n/a).
       CASE
         WHEN m.assembly_role = 'Speaker' AND m.assembly_role_end IS NULL THEN NULL
         ELSE ROUND(
           COUNT(v.id) FILTER (WHERE v.vote != 'NO_SHOW' AND
             (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz) AND
-            ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+            ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
           ) * 100.0 /
           NULLIF(COUNT(v.id) FILTER (WHERE
             (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz) AND
-            ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+            ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
           ), 0)
         )
       END as attendance_pct
@@ -208,20 +209,14 @@ export async function getMlaLeaderboard(mandate: string = CURRENT_MANDATE) {
         eq(votes.documentId, divisions.documentId),
         eq(divisions.mandate, mandate),
         sql`${divisions.divisionDate} >= coalesce(${members.mandateStart}::date, ${mandateStartOf(mandate)}::date)`,
-        // This leaderboard deliberately excludes all presiding officers (Speaker, Deputy
-        // Speaker, Principal Deputy Speaker), not just the Speaker.
-        notServingAsPresidingOfficer(sql`${members.personId}`, sql`${divisions.divisionDate}`)
+        eligibleToVote(sql`${members.personId}`, sql`${divisions.divisionDate}`, sql`${divisions.chairPersonId}`)
       )
     )
     .where(and(
       eq(members.isCurrent, true),
       eq(members.mandate, mandate),
       eq(votes.mandate, mandate),
-      // A currently-serving presiding officer is dropped from the leaderboard entirely,
-      // including any pre-role votes — not just their in-role divisions excluded from the
-      // count (that's handled by notServingAsPresidingOfficer above). A FORMER presiding
-      // officer reappears once the role has ended, ranked on their non-presiding votes.
-      sql`NOT ${isCurrentPresidingOfficer(sql`${members.personId}`)}`
+      sql`NOT ${isCurrentSpeaker(sql`${members.personId}`)}`
     ))
     .groupBy(members.personId, members.fullName, members.party, members.constituency, members.imgUrl, members.mandateStart)
 
@@ -229,6 +224,39 @@ export async function getMlaLeaderboard(mandate: string = CURRENT_MANDATE) {
     ...r,
     imgUrl: mlaImg(r.personId),
     attendancePct: r.total > 0 ? Math.round((r.present / r.total) * 100) : 0,
+  }))
+}
+
+export type DeputySpeakerChairing = { personId: string; fullName: string; party: string | null; constituency: string | null; imgUrl: string | null; chaired: number; present: number; total: number; attendancePct: number | null }
+
+export async function getDeputySpeakerChairing(mandate: string = CURRENT_MANDATE): Promise<DeputySpeakerChairing[]> {
+  const canVote = eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)
+  const result = await db.execute(sql`
+    SELECT
+      m.person_id, m.full_name, m.party, m.constituency,
+      (COUNT(*) FILTER (WHERE d.chair_person_id = m.person_id))::int AS chaired,
+      (COUNT(*) FILTER (WHERE v.vote <> 'NO_SHOW' AND ${canVote}))::int AS present,
+      (COUNT(*) FILTER (WHERE ${canVote}))::int AS total
+    FROM members m
+    JOIN votes v ON v.person_id = m.person_id AND v.mandate = ${mandate}
+    JOIN divisions d ON d.document_id = v.document_id AND d.mandate = ${mandate}
+    WHERE m.mandate = ${mandate}
+    AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz)
+    GROUP BY m.person_id, m.full_name, m.party, m.constituency
+    HAVING COUNT(*) FILTER (WHERE d.chair_person_id = m.person_id AND d.chair_role LIKE '%Deputy Speaker') > 0
+    ORDER BY chaired DESC, m.full_name
+  `)
+  type Row = { person_id: string; full_name: string; party: string | null; constituency: string | null; chaired: number; present: number; total: number }
+  return (result.rows as unknown as Row[]).map((r) => ({
+    personId: r.person_id,
+    fullName: r.full_name,
+    party: r.party,
+    constituency: r.constituency,
+    imgUrl: mlaImg(r.person_id),
+    chaired: r.chaired,
+    present: r.present,
+    total: r.total,
+    attendancePct: r.total > 0 ? Math.round((r.present / r.total) * 100) : null,
   }))
 }
 
@@ -371,9 +399,7 @@ export async function getLeastEngagedMLA(mandate: string = CURRENT_MANDATE) {
     AND v.mandate = ${mandate}
     AND d.mandate = ${mandate}
     AND d.division_date >= m.mandate_start
-    -- Only the Speaker is excluded (they don't vote by convention); Deputy/Principal Deputy
-    -- Speaker do vote regularly, so their full record counts, including while presiding.
-    AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+    AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
     GROUP BY m.person_id, m.full_name, m.party, m.constituency, m.img_url
     -- Ties on attendance_pct go to whoever has cast more votes, so a low-sample MLA
     -- (e.g. 3/3) doesn't take the spot over someone with a long, equally-clean record.
@@ -415,9 +441,7 @@ export async function getMostEngagedMLA(mandate: string = CURRENT_MANDATE) {
     AND v.mandate = ${mandate}
     AND d.mandate = ${mandate}
     AND d.division_date >= m.mandate_start
-    -- Only the Speaker is excluded (they don't vote by convention); Deputy/Principal Deputy
-    -- Speaker do vote regularly, so their full record counts, including while presiding.
-    AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+    AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
     GROUP BY m.person_id, m.full_name, m.party, m.constituency, m.img_url
     -- Ties on attendance_pct go to whoever has cast more votes, so a low-sample MLA
     -- (e.g. 3/3) doesn't take the spot over someone with a long, equally-clean record.
@@ -457,7 +481,7 @@ export async function getMlaPairAgreement(mandate: string = CURRENT_MANDATE): Pr
         AND m.is_current = true
         AND vt.vote <> 'NO_SHOW'
         AND (m.mandate_start IS NULL OR d.division_date >= m.mandate_start::timestamptz)
-        AND ${notServingAsSpeaker(sql`m.person_id`, sql`d.division_date`)}
+        AND ${eligibleToVote(sql`m.person_id`, sql`d.division_date`, sql`d.chair_person_id`)}
       )
       SELECT a.person_id AS a, b.person_id AS b, COUNT(*)::int AS shared, (COUNT(*) FILTER (WHERE a.vote = b.vote))::int AS same
       FROM v a
