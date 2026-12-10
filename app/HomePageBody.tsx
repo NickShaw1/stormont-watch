@@ -314,7 +314,6 @@ export default async function HomePageBody({ mandate, basePath }: { mandate: Man
                     <circle cx="100" cy="100" r="76" />
                   </svg>
                   <span className={s.heroSealBody}>
-                    <span className={s.heroSealNew}>New</span>
                     <span className={s.heroSealTitle}>Compare<br />MLAs</span>
                     <span className={s.heroSealDuo} aria-hidden="true">
                       <span className={s.heroSealA}><User size={16} strokeWidth={2.25} /></span>

@@ -300,7 +300,6 @@ export default function MlasListClient({
                     <circle cx="100" cy="100" r="78" />
                   </svg>
                   <span className={styles.sealBody}>
-                    <span className={styles.sealNew}>New</span>
                     <span className={styles.sealTitle}>Compare<br />MLAs</span>
                     <span className={styles.sealDuo}>
                       <span className={styles.sealA}><User size={16} strokeWidth={2.25} /></span>
