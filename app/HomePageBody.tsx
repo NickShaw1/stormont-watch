@@ -28,6 +28,9 @@ import { formatDate, dayMonthOrdinalParts, abbreviateParty } from '@/lib/format'
 import { homeBillOverview } from '@/lib/bills/billOverview'
 import { SEAL_POINTS } from '@/lib/sealPoints'
 import type { Mandate } from '@/lib/constants/mandates'
+import { FESTIVE_HERO } from '@/lib/constants/festive'
+import { HeroSnowCap, HeroSnowfall, SantaHat } from './components/homepage/HeroSnow'
+import snow from './components/homepage/heroSnow.module.css'
 import s from './homePage.module.css'
 
 const BILL_ID_RE = /\s*\(NIA Bill [^)]*\)?$/
@@ -212,6 +215,14 @@ export default async function HomePageBody({ mandate, basePath }: { mandate: Man
     </span>
   )
 
+  const festive = FESTIVE_HERO && basePath === ''
+
+  const voterPhoto = (m: NonNullable<typeof mostEngaged>) => (
+    <span className={s.voterPhoto}>
+      {m.imgUrl && <Image src={m.imgUrl} alt="" fill sizes="88px" style={{ objectFit: 'cover', objectPosition: 'top center' }} />}
+    </span>
+  )
+
   const voter = (m: NonNullable<typeof mostEngaged>, kind: 'top' | 'low') => (
     <Link
       href={`${basePath}/assembly/mlas/${m.personId}`}
@@ -226,9 +237,9 @@ export default async function HomePageBody({ mandate, basePath }: { mandate: Man
         <span className={s.tileLabel}>{kind === 'top' ? 'Top Voter' : 'Lowest Voter'}</span>
       </span>
       <span className={s.voterMain}>
-        <span className={s.voterPhoto}>
-          {m.imgUrl && <Image src={m.imgUrl} alt="" fill sizes="88px" style={{ objectFit: 'cover', objectPosition: 'top center' }} />}
-        </span>
+        {festive
+          ? <span className={snow.photoHat}>{voterPhoto(m)}<SantaHat tilt={-20} personId={m.personId} /></span>
+          : voterPhoto(m)}
         <span className={s.voterInfo}>
           <span className={s.voterName}>{m.fullName}</span>
           {m.constituency && <span className={s.voterSub}>{m.constituency}</span>}
@@ -268,9 +279,11 @@ export default async function HomePageBody({ mandate, basePath }: { mandate: Man
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
       />
-      <section className={s.hero} aria-labelledby="hero-title">
+      <section className={festive ? `${s.hero} ${snow.section}` : s.hero} aria-labelledby="hero-title">
+        {festive && <HeroSnowfall />}
         <div className="container">
           <div className={s.heroCard}>
+            {festive && <HeroSnowCap />}
             <div className={s.heroBg}>
               <div className={s.heroMedia}>
                 <Image

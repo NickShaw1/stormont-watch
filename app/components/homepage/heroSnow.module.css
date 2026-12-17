@@ -1,0 +1,33 @@
+.section { position: relative; }
+
+.cap { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; }
+.cap svg { display: block; overflow: visible; }
+
+.snowShadow { filter: drop-shadow(0 5px 6px rgba(8, 20, 40, 0.35)); }
+
+.glint { animation: glint 3.2s ease-in-out infinite; }
+@keyframes glint { 0%, 100% { opacity: 0.1; } 50% { opacity: 1; } }
+
+.drip { opacity: 0; animation: drip 7s ease-in infinite; }
+@keyframes drip { 0%, 78% { opacity: 0; transform: translateY(-2px); } 82% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(140px); } }
+
+.fall { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.flake { position: absolute; top: -30px; border-radius: 50%; background: radial-gradient(circle, #ffffff 0%, #ffffff 45%, rgba(255, 255, 255, 0) 72%); animation: fall linear infinite; }
+@keyframes fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--drift), 1100px, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .glint, .drip { animation: none; }
+  .fall { display: none; }
+}
+
+@media (forced-colors: active) {
+  .cap, .fall { display: none; }
+}
+
+@media (max-width: 640px) {
+  .cap { display: none; }
+  .flake:nth-child(2n) { display: none; }
+}
+
+.photoHat { position: relative; display: flex; flex: none; }
+.hat { position: absolute; left: 17px; top: -15px; width: 58px; height: auto; transform-origin: 50% 100%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); pointer-events: none; }
